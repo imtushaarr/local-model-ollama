@@ -1,17 +1,27 @@
-import { Controller, Get } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  Query,
+  StandardSchemaValidationPipe,
+  UsePipes,
+} from '@nestjs/common';
+import { CurrentOrganization } from '../common/current-organization.js';
+import { dashboardQuery } from './dashboard.schemas.js';
+import type { DashboardQuery } from './dashboard.schemas.js';
+import { DashboardService } from './dashboard.service.js';
 
 @Controller('dashboard')
 export class DashboardController {
-  // Placeholder response until the database schema exists.
+  constructor(private readonly dashboard: DashboardService) {}
+
   @Get()
-  get() {
-    return {
-      totalSpendUsd: 0,
-      totalRequests: 0,
-      topProvider: null,
-      monthForecastUsd: 0,
-      dailySpend: [],
-      usageByModel: [],
-    };
+  @Header('Cache-Control', 'no-store')
+  @UsePipes(new StandardSchemaValidationPipe())
+  get(
+    @CurrentOrganization() organizationId: string,
+    @Query({ schema: dashboardQuery }) query: DashboardQuery,
+  ) {
+    return this.dashboard.get(organizationId, query);
   }
 }

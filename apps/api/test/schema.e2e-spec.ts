@@ -169,8 +169,8 @@ describe('Database schema (e2e)', () => {
       removed.organization_id,
     ]);
     const rows: { organization_id: string }[] = await runner.query(
-      `SELECT organization_id FROM usage_records WHERE organization_id IN ($1, $2)`,
-      [kept.organization_id, removed.organization_id],
+      `SELECT organization_id FROM usage_records WHERE customer_id IN ($1, $2)`,
+      [kept.customer_id, removed.customer_id],
     );
     expect(rows).toEqual([{ organization_id: kept.organization_id }]);
   });

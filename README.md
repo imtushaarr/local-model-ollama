@@ -193,7 +193,11 @@ add authentication and restrict which addresses are allowed.
 
 Done: layout and navigation, light/dark/system appearance, multi-tenant schema
 and migrations, provider connections and model selection, API keys with their
-controls, customers, AI gateway with usage tracking.
+controls, customers, AI gateway with usage tracking, dashboard.
 
-Next: connect the dashboard to the recorded usage.
-Authentication and authorization come later.
+The dashboard (`GET /api/dashboard?days=7|30|90&timezone=...`) shows totals,
+daily usage, a breakdown by customer, key and model, and the latest requests.
+Days follow the browser's time zone. Requests refused by a key's limits are not
+recorded.
+
+Next: authentication and authorization.

@@ -162,3 +162,45 @@ export const formatSize = (bytes: number | string | null) =>
 
 /** "12.50000000" is stored; "12.5" is easier to read. */
 export const trimPrice = (price: string) => price.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+
+export interface Usage {
+  requests: number;
+  failed: number;
+  inputTokens: string;
+  outputTokens: string;
+  costUsd: string;
+}
+
+export interface UsageGroup extends Usage {
+  id: string;
+  name: string;
+  detail: string;
+}
+
+export interface RecentRequest {
+  id: string;
+  occurredAt: string;
+  model: string;
+  provider: string;
+  customer: string | null;
+  apiKey: string | null;
+  status: "success" | "error" | "timeout" | "cancelled";
+  httpStatus: number | null;
+  errorMessage: string | null;
+  latencyMs: number | null;
+  inputTokens: string;
+  outputTokens: string;
+  costUsd: string;
+}
+
+export interface Dashboard {
+  days: number;
+  timezone: string;
+  totals: Usage & { averageLatencyMs: number | null };
+  month: { spentUsd: string; forecastUsd: string };
+  daily: (Usage & { date: string })[];
+  byModel: UsageGroup[];
+  byCustomer: UsageGroup[];
+  byKey: UsageGroup[];
+  recent: RecentRequest[];
+}
