@@ -1,0 +1,24 @@
+{
+  "name": "exorai",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -n web,api -c cyan,magenta \"npm run dev -w @exorai/web\" \"npm run dev -w @exorai/api\"",
+    "dev:web": "npm run dev -w @exorai/web",
+    "dev:api": "npm run dev -w @exorai/api",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "test": "npm run test -w @exorai/api && npm run test:e2e -w @exorai/api",
+    "db:migrate": "npm run db:migrate -w @exorai/api",
+    "db:revert": "npm run db:revert -w @exorai/api",
+    "db:status": "npm run db:status -w @exorai/api"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

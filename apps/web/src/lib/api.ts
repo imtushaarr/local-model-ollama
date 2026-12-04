@@ -1,0 +1,164 @@
+/** Calls the Exorai API. Changes are always sent as JSON, which it requires. */
+export async function api<T>(
+  path: string,
+  { method = "GET", body }: { method?: string; body?: unknown } = {},
+): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    cache: "no-store",
+    headers: method === "GET" ? undefined : { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch(() => null);
+
+  if (!response) throw new Error("Could not reach the Exorai API");
+  if (!response.ok) {
+    const data = (await response.json().catch(() => null)) as {
+      message?: string | string[];
+    } | null;
+    const message = data?.message && [data.message].flat().join(". ");
+    throw new Error(message || `The API request failed (HTTP ${response.status})`);
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+export interface Provider {
+  id: string;
+  type: string;
+  name: string;
+  baseUrl: string | null;
+  healthStatus: "unknown" | "healthy" | "unhealthy";
+  lastCheckedAt: string | null;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+}
+
+export interface Model {
+  id: string;
+  name: string;
+  displayName: string | null;
+  enabled: boolean;
+  installed: boolean;
+  capabilities: string[];
+  contextLength: number | null;
+  sizeBytes: string | null;
+}
+
+export interface ProviderOptions {
+  num_ctx?: number;
+  keep_alive?: string;
+  repeat_penalty?: number;
+}
+
+export interface ModelDetail extends Model {
+  providerName: string;
+  providerType: string;
+  providerOptions: ProviderOptions;
+  inputPricePerMillionUsd: string;
+  outputPricePerMillionUsd: string;
+}
+
+export type ModelOption = ModelDetail;
+
+export const audiences = {
+  internal: "Internal",
+  external: "External",
+  personal: "Personal use",
+};
+
+export const customerTypes = {
+  application: "Application",
+  project: "Project",
+  external_consumer: "External API consumer",
+};
+
+export interface Customer {
+  id: string;
+  name: string;
+  type: keyof typeof customerTypes;
+  audience: keyof typeof audiences;
+  externalId: string | null;
+  enabled: boolean;
+}
+
+export interface KeySettings {
+  temperature?: number;
+  max_tokens?: number;
+  top_p?: number;
+  top_k?: number;
+  frequency_penalty?: number;
+  presence_penalty?: number;
+  stop_sequences?: string[];
+  seed?: number | null;
+  timeout_ms?: number;
+  retry_attempts?: number;
+  streaming?: boolean;
+}
+
+export interface AllowedModel {
+  modelId: string;
+  inputPricePerMillionUsd: string | null;
+  outputPricePerMillionUsd: string | null;
+}
+
+export const keyStatuses = {
+  active: "Active",
+  paused: "Paused",
+  out_of_credit: "Out of credit",
+  customer_disabled: "Owner disabled",
+  expired: "Expired",
+  revoked: "Revoked",
+};
+
+export interface ApiKey {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  status: keyof typeof keyStatuses;
+  enabled: boolean;
+  customerId: string;
+  customer: Customer;
+  models: AllowedModel[];
+  settings: KeySettings;
+  creditLimitUsd: string | null;
+  spentUsd: string;
+  requests: number;
+  inputTokens: string;
+  outputTokens: string;
+  requestsPerMinute: number | null;
+  expiresAt: string | null;
+  createdAt: string;
+  revokedAt: string | null;
+}
+
+/** Returned only when a key is created or regenerated. */
+export interface IssuedApiKey extends ApiKey {
+  key: string;
+}
+
+export interface CatalogEntry {
+  type: string;
+  label: string;
+  needsKey: boolean;
+  keyVerified: boolean;
+  available: boolean;
+}
+
+export interface Library {
+  suggestions: { name: string; label: string; sizeBytes: number }[];
+  capacity: { freeDiskBytes: number; memoryBytes: number } | null;
+  reserveBytes: number;
+}
+
+export interface Download {
+  name: string;
+  status: "queued" | "downloading" | "failed";
+  totalBytes: number;
+  completedBytes: number;
+  error: string | null;
+}
+
+export const formatSize = (bytes: number | string | null) =>
+  bytes ? `${(Number(bytes) / 1e9).toFixed(1)} GB` : "—";
+
+/** "12.50000000" is stored; "12.5" is easier to read. */
+export const trimPrice = (price: string) => price.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
