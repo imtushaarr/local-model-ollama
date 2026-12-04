@@ -153,7 +153,7 @@ export function KeysPanel() {
           first.
         </p>
       )}
-      {data && <Connect />}
+      {data && <Connect model={models.find((model) => model.enabled)?.name} />}
       {editing && (
         <Modal
           title={editing === "new" ? "Create API key" : `Edit ${editing.name}`}

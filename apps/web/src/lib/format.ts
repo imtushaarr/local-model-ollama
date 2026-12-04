@@ -1,7 +1,8 @@
 /** Single requests can cost fractions of a cent, so small amounts keep two digits. */
 export function money(value: string | number) {
   const amount = Number(value);
-  const small = amount > 0 && amount < 1;
+  // Whole cents are written as usual; only finer amounts need more places.
+  const small = amount > 0 && amount < 0.1 && Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-9;
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",

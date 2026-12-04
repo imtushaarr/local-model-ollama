@@ -52,7 +52,7 @@ npm run db:revert # undo the latest migration
 | `api_keys`       | Exorai-issued keys per customer. Only a hash is stored. |
 | `api_key_models` | Which models a key may call. No rows means none. |
 | `usage_records`  | Per request: model, key, tokens, latency, status, cost. No prompts or responses. |
-| `alerts`         | Budget and anomaly alert settings. |
+| `alerts`         | Spending budgets. |
 
 Every table except `organizations` carries `organization_id`, and references
 between tables include it, so the database rejects links across organizations.
@@ -181,6 +181,27 @@ held by running requests live in memory: **run a single API process**.
 Projects, applications and external API consumers: `GET, POST /api/customers`
 and `GET, PATCH, DELETE /api/customers/:id`. Deleting one removes its keys.
 
+## Alerts
+
+The **Alerts** page and the count on the bell show what needs attention:
+
+- keys with 80% or more of their credit used;
+- keys expiring within 7 days, or expired in the last 7;
+- keys with at least 3 failed requests in the last 24 hours, making up 20% or
+  more of their requests;
+- spending budgets that are 80% spent or exceeded.
+
+Budgets cover all of an organization's spending per day, week (from Monday) or
+month, and only warn: a key's credit limit is what stops requests. Warnings are
+worked out when asked for. Nothing runs in the background, nothing is emailed,
+and requests refused by a key's limits are not counted as failures.
+
+| Route (under `/api/alerts`) | Does |
+| --------------------------- | ---- |
+| `GET /?timezone=...`        | Warnings and budgets |
+| `POST /budgets`             | `name`, `period`, `thresholdUsd` |
+| `PATCH, DELETE /budgets/:id` | Change, pause with `enabled`, or remove |
+
 ## Accounts and login
 
 There is no sign-up page and no password reset: accounts are made in a terminal.
@@ -220,11 +241,11 @@ The web app and API listen on `127.0.0.1` only. Before others can reach them:
 
 Done: layout and navigation, light/dark/system appearance, multi-tenant schema
 and migrations, provider connections and model selection, API keys with their
-controls, customers, AI gateway with usage tracking, dashboard, login.
+controls, customers, AI gateway with usage tracking, dashboard, login, alerts.
 
 The dashboard (`GET /api/dashboard?days=7|30|90&timezone=...`) shows totals,
 daily usage, a breakdown by customer, key and model, and the latest requests.
 Days follow the browser's time zone. Requests refused by a key's limits are not
 recorded.
 
-Next: alerts, optimization and settings.
+Next: settings and optimization.

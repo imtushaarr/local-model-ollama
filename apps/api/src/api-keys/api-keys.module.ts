@@ -5,5 +5,6 @@ import { ApiKeysService } from './api-keys.service.js';
 @Module({
   controllers: [ApiKeysController],
   providers: [ApiKeysService],
+  exports: [ApiKeysService],
 })
 export class ApiKeysModule {}

@@ -8,6 +8,9 @@ import { compact, count, money, shortDay } from "@/lib/format";
 
 type Day = Dashboard["daily"][number];
 
+const blue = { color: "bg-series-1", line: "text-series-1" };
+const orange = { color: "bg-series-2", line: "text-series-2" };
+
 const metrics = {
   requests: {
     label: "Requests",
@@ -15,7 +18,7 @@ const metrics = {
     axis: compact,
     // Counts have no halves, so the middle gridline needs an even top.
     step: 2,
-    series: [{ name: "Requests", color: "bg-series-1", read: (day: Day) => day.requests }],
+    series: [{ name: "Requests", ...blue, read: (day: Day) => day.requests }],
   },
   tokens: {
     label: "Tokens",
@@ -23,8 +26,8 @@ const metrics = {
     axis: compact,
     step: 2,
     series: [
-      { name: "Input", color: "bg-series-1", read: (day: Day) => Number(day.inputTokens) },
-      { name: "Output", color: "bg-series-2", read: (day: Day) => Number(day.outputTokens) },
+      { name: "Input", ...blue, read: (day: Day) => Number(day.inputTokens) },
+      { name: "Output", ...orange, read: (day: Day) => Number(day.outputTokens) },
     ],
   },
   cost: {
@@ -32,13 +35,13 @@ const metrics = {
     format: money,
     axis: money,
     step: 0,
-    series: [{ name: "Spend", color: "bg-series-1", read: (day: Day) => Number(day.costUsd) }],
+    series: [{ name: "Spend", ...blue, read: (day: Day) => Number(day.costUsd) }],
   },
 };
 
 type Metric = keyof typeof metrics;
 
-/** The next round number at or above the tallest column. */
+/** The next round number at or above the highest point. */
 function ceiling(value: number, step: number) {
   if (value <= 0) return step || 1;
   const unit = 10 ** Math.floor(Math.log10(value));
@@ -51,8 +54,11 @@ export function UsageChart({ daily }: { daily: Day[] }) {
   const [active, setActive] = useState<number | null>(null);
   const [asTable, setAsTable] = useState(false);
   const { format, axis, step, series } = metrics[metric];
-  const totals = daily.map((day) => series.reduce((sum, entry) => sum + entry.read(day), 0));
-  const top = ceiling(Math.max(...totals), step);
+  // Lines are not stacked, so the scale only has to hold the highest single value.
+  const top = ceiling(Math.max(...daily.flatMap((day) => series.map((entry) => entry.read(day)))), step);
+  const last = daily.length - 1;
+  const across = (index: number) => (index / last) * 100;
+  const down = (value: number) => 100 - (value / top) * 100;
   const shown = active === null ? undefined : daily[active];
 
   return (
@@ -76,7 +82,7 @@ export function UsageChart({ daily }: { daily: Day[] }) {
         <ul className="mb-3 flex gap-4 text-xs text-muted">
           {series.map((entry) => (
             <li key={entry.name} className="flex items-center gap-1.5">
-              <span className={`size-2.5 rounded-sm ${entry.color}`} aria-hidden />
+              <span className={`h-0.5 w-4 ${entry.color}`} aria-hidden />
               {entry.name}
             </li>
           ))}
@@ -116,44 +122,78 @@ export function UsageChart({ daily }: { daily: Day[] }) {
               <span key={index} className="h-0 -translate-y-2">{axis(tick)}</span>
             ))}
           </div>
-          <div className="min-w-0 flex-1">
-            <div className="relative h-56" onPointerLeave={() => setActive(null)}>
+          <div className="min-w-0 flex-1 px-1.5">
+            <div
+              className="relative h-56 touch-pan-y outline-offset-4"
+              tabIndex={0}
+              role="group"
+              aria-label={`Daily ${metrics[metric].label.toLowerCase()}. Use the left and right arrow keys to read each day.`}
+              onPointerMove={(event) => {
+                const box = event.currentTarget.getBoundingClientRect();
+                const index = Math.round(((event.clientX - box.left) / box.width) * last);
+                setActive(Math.min(Math.max(index, 0), last));
+              }}
+              onPointerLeave={() => setActive(null)}
+              onFocus={() => setActive((current) => current ?? last)}
+              onBlur={() => setActive(null)}
+              onKeyDown={(event) => {
+                const move = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+                if (!move) return;
+                event.preventDefault();
+                setActive((current) => Math.min(Math.max((current ?? last) + move, 0), last));
+              }}
+            >
               {["top-0", "top-1/2", "bottom-0"].map((place) => (
                 <div key={place} className={`absolute inset-x-0 h-px bg-border ${place}`} aria-hidden />
               ))}
-              <div className="relative flex h-full">
-                {daily.map((day, index) => {
-                  const parts = series.filter((entry) => entry.read(day) > 0);
+              {active !== null && (
+                <div className="absolute inset-y-0 w-px bg-muted" style={{ left: `${across(active)}%` }} aria-hidden />
+              )}
+              {/* Stretched to fit, so the strokes are told not to stretch with it. */}
+              <svg className="absolute inset-0 size-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+                {series.map((entry) => {
+                  const points = daily.map((day, index) => `${across(index)},${down(entry.read(day))}`).join(" ");
                   return (
-                    <div
-                      key={day.date}
-                      tabIndex={0}
-                      role="img"
-                      aria-label={`${shortDay(day.date)}: ${series.map((entry) => `${entry.name} ${format(entry.read(day))}`).join(", ")}`}
-                      onPointerEnter={() => setActive(index)}
-                      onFocus={() => setActive(index)}
-                      onBlur={() => setActive(null)}
-                      className={`flex h-full min-w-0 flex-1 flex-col-reverse items-center gap-0.5 px-px ${active === index ? "bg-raised" : ""}`}
-                    >
-                      {parts.map((entry, position) => (
-                        <div
-                          key={entry.name}
-                          className={`w-full max-w-6 shrink-0 ${entry.color} ${position === parts.length - 1 ? "rounded-t" : ""}`}
-                          // Any usage at all stays visible next to a very busy day.
-                          style={{ height: `max(2px, calc(${(entry.read(day) / top) * 100}% - ${position ? 2 : 0}px))` }}
-                        />
-                      ))}
-                    </div>
+                    <g key={entry.name} className={entry.line}>
+                      {series.length === 1 && <polygon points={`0,100 ${points} 100,100`} fill="currentColor" opacity={0.1} />}
+                      <polyline
+                        points={points}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    </g>
                   );
                 })}
-              </div>
+              </svg>
+              {/* Dots on days with usage, while there is room for them, and on the day being read. */}
+              {series.map((entry) =>
+                daily.map((day, index) => {
+                  const marked = index === active || index === last || (daily.length <= 31 && entry.read(day) > 0);
+                  if (!marked) return null;
+                  return (
+                    <span
+                      key={`${entry.name}:${day.date}`}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface ${entry.color} ${index === active ? "size-2.5" : "size-2"}`}
+                      style={{ left: `${across(index)}%`, top: `${down(entry.read(day))}%` }}
+                      aria-hidden
+                    />
+                  );
+                }),
+              )}
+              <p className="sr-only" aria-live="polite">
+                {shown ? `${shortDay(shown.date)}: ${series.map((entry) => `${entry.name} ${format(entry.read(shown))}`).join(", ")}` : ""}
+              </p>
               {shown && active !== null && (
                 <div
                   className="pointer-events-none absolute top-2 z-10 rounded-lg border border-border bg-surface px-3 py-2 text-xs whitespace-nowrap shadow-lg"
                   style={
                     active < daily.length / 2
-                      ? { left: `${((active + 1) / daily.length) * 100}%` }
-                      : { right: `${((daily.length - active) / daily.length) * 100}%` }
+                      ? { left: `calc(${across(active)}% + 0.75rem)` }
+                      : { right: `calc(${100 - across(active)}% + 0.75rem)` }
                   }
                 >
                   <p className="text-muted">{shortDay(shown.date)}</p>

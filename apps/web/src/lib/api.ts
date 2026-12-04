@@ -210,3 +210,30 @@ export interface Dashboard {
   byKey: UsageGroup[];
   recent: RecentRequest[];
 }
+
+export const budgetPeriods = { daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
+
+export interface Budget {
+  id: string;
+  name: string;
+  period: keyof typeof budgetPeriods;
+  thresholdUsd: string;
+  spentUsd: string;
+  enabled: boolean;
+  status: "ok" | "near" | "exceeded";
+}
+
+export type Warning = { id: string; severity: "critical" | "warning"; name: string } & (
+  | { kind: "credit"; owner: string; spentUsd: string; limitUsd: string }
+  | { kind: "expiry"; owner: string; expiresAt: string; expired: boolean }
+  | { kind: "failures"; owner: string; failed: number; requests: number; lastError: string | null }
+  | { kind: "budget"; period: Budget["period"]; spentUsd: string; limitUsd: string }
+);
+
+export interface Alerts {
+  warnings: Warning[];
+  budgets: Budget[];
+}
+
+export const fetchAlerts = () =>
+  api<Alerts>(`/alerts?${new URLSearchParams({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })}`);
