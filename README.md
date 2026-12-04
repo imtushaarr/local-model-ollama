@@ -181,6 +181,19 @@ held by running requests live in memory: **run a single API process**.
 Projects, applications and external API consumers: `GET, POST /api/customers`
 and `GET, PATCH, DELETE /api/customers/:id`. Deleting one removes its keys.
 
+## CSV export
+
+**Export CSV** on the dashboard downloads a date range, optionally for one
+customer or key, either as totals per customer, key and model (for billing) or
+as one line per request. Days follow the browser's time zone, costs are in US
+dollars as recorded at the time, and a regenerated key counts as the same key.
+Text that a spreadsheet would run as a formula is prefixed with `'`. A file
+holds at most 100,000 lines; a larger one is refused, not cut short.
+
+The route is `GET /api/dashboard/export` with `contents` (`summary` or
+`requests`), `from`, `to`, `timezone` and optionally `customerId` or
+`keySeriesId`.
+
 ## Alerts
 
 The **Alerts** page and the count on the bell show what needs attention:
@@ -247,11 +260,11 @@ The web app and API listen on `127.0.0.1` only. Before others can reach them:
 
 Done: layout and navigation, light/dark/system appearance, multi-tenant schema
 and migrations, provider connections and model selection, API keys with their
-controls, customers, AI gateway with usage tracking, dashboard, login, alerts, settings.
+controls, customers, AI gateway with usage tracking, dashboard, login, alerts, settings, CSV export.
 
 The dashboard (`GET /api/dashboard?days=7|30|90&timezone=...`) shows totals,
 daily usage, a breakdown by customer, key and model, and the latest requests.
 Days follow the browser's time zone. Requests refused by a key's limits are not
 recorded.
 
-Next: optimization and CSV export.
+Next: optimization.

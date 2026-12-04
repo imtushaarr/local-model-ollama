@@ -27,6 +27,31 @@ export async function api<T>(
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+/** Fetches a file from the API and hands it to the browser to save. */
+export async function downloadCsv(path: string) {
+  const response = await fetch(`/api${path}`, { cache: "no-store" }).catch(() => null);
+  if (!response) throw new Error("Could not reach the Exorai API");
+  if (response.status === 401) {
+    // A full load on purpose: it drops everything the last session had in memory.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login");
+  }
+  if (!response.ok) {
+    const data = (await response.json().catch(() => null)) as { message?: string | string[] } | null;
+    throw new Error([data?.message ?? `The download failed (HTTP ${response.status})`].flat().join(". "));
+  }
+  const rows = Number(response.headers.get("x-row-count"));
+  if (rows === 0) return 0;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "exorai.csv";
+  link.click();
+  // Not at once: some browsers read the file after the click returns.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return rows;
+}
+
 export interface Provider {
   id: string;
   type: string;
@@ -122,6 +147,8 @@ export interface ApiKey {
   status: keyof typeof keyStatuses;
   enabled: boolean;
   customerId: string;
+  /** Shared by a key and those it replaced or was replaced by. */
+  seriesId: string;
   customer: Customer;
   models: AllowedModel[];
   settings: KeySettings;
