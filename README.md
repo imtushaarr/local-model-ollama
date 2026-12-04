@@ -204,7 +204,9 @@ and requests refused by a key's limits are not counted as failures.
 
 ## Accounts and login
 
-There is no sign-up page and no password reset: accounts are made in a terminal.
+There is no sign-up page and no forgotten-password link: accounts are made, and
+lost passwords replaced, in a terminal. Someone logged in can change their
+password under **Settings**, where the organization can also be renamed.
 
 ```sh
 npm run account   # new email: creates it. Existing email: sets a new password.
@@ -219,13 +221,17 @@ later account starts with its own empty organization and sees nothing else.
 - Passwords are hashed with scrypt. A login lasts up to 14 days and ends after
   3 days without use. Changing a password logs the account out everywhere.
 - Sign-in is limited to 10 attempts per email in 15 minutes, and 30 a minute
-  overall. The counts live in memory.
+  overall; changing a password likewise, per account. The counts live in memory.
 
 | Route (under `/api/auth`) | Does |
 | ------------------------- | ---- |
 | `POST /sign-in`           | `email`, `password`; sets the session cookie |
 | `POST /sign-out`          | Ends the session |
 | `GET /me`                 | The signed-in email |
+| `POST /password`          | `currentPassword`, `newPassword`; logs out other browsers |
+
+`GET /api/settings` returns the email and organization, and
+`PATCH /api/settings/organization` renames it (`name`).
 
 ## Before exposing it
 
@@ -241,11 +247,11 @@ The web app and API listen on `127.0.0.1` only. Before others can reach them:
 
 Done: layout and navigation, light/dark/system appearance, multi-tenant schema
 and migrations, provider connections and model selection, API keys with their
-controls, customers, AI gateway with usage tracking, dashboard, login, alerts.
+controls, customers, AI gateway with usage tracking, dashboard, login, alerts, settings.
 
 The dashboard (`GET /api/dashboard?days=7|30|90&timezone=...`) shows totals,
 daily usage, a breakdown by customer, key and model, and the latest requests.
 Days follow the browser's time zone. Requests refused by a key's limits are not
 recorded.
 
-Next: settings and optimization.
+Next: optimization and CSV export.

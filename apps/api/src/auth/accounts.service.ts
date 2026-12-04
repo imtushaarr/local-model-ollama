@@ -25,4 +25,17 @@ export class AccountsService {
     }
     return user;
   }
+
+  /** False, changing nothing, unless `current` is the account's password. */
+  async changePassword(userId: string, current: string, next: string) {
+    const user = await this.users.findOneBy({ id: userId });
+    if (!user || !(await this.hasher.verify(current, user.passwordHash))) {
+      return false;
+    }
+    await this.users.update(
+      { id: userId },
+      { passwordHash: await this.hasher.hash(next) },
+    );
+    return true;
+  }
 }

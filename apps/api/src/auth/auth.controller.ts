@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -10,11 +11,18 @@ import {
   UseGuards,
   UsePipes,
 } from '@nestjs/common';
-import { CurrentUser, Public, SignInService } from '@nestjs/authentication';
+import {
+  CurrentSession,
+  CurrentUser,
+  Public,
+  SessionService,
+  SignInService,
+} from '@nestjs/authentication';
+import type { SessionRecord } from '@nestjs/authentication';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { AccountsService } from './accounts.service.js';
-import { signIn } from './auth.schemas.js';
-import type { SignIn } from './auth.schemas.js';
+import { changePassword, signIn } from './auth.schemas.js';
+import type { ChangePassword, SignIn } from './auth.schemas.js';
 import type { SignedInUser } from './signed-in-user.js';
 
 @Controller('auth')
@@ -22,6 +30,7 @@ export class AuthController {
   constructor(
     private readonly accounts: AccountsService,
     private readonly sessions: SignInService,
+    private readonly allSessions: SessionService,
   ) {}
 
   @Public()
@@ -41,6 +50,29 @@ export class AuthController {
   @HttpCode(204)
   async signOut() {
     await this.sessions.signOut();
+  }
+
+  /** Logs out every other browser, and gives this one a new session. */
+  @Post('password')
+  @HttpCode(204)
+  @UseGuards(ThrottlerGuard)
+  @UsePipes(new StandardSchemaValidationPipe())
+  async changePassword(
+    @CurrentUser() user: SignedInUser,
+    @CurrentSession() session: SessionRecord,
+    @Body({ schema: changePassword }) body: ChangePassword,
+  ) {
+    const changed = await this.accounts.changePassword(
+      user.id,
+      body.currentPassword,
+      body.newPassword,
+    );
+    // Not a 401: the session is fine, and the web app would log it out.
+    if (!changed) {
+      throw new BadRequestException('The current password is wrong');
+    }
+    await this.allSessions.revokeAll(user.id, { except: session.id });
+    await this.sessions.rotateSession();
   }
 
   @Get('me')

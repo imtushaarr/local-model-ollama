@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { minutes, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import type { Request } from 'express';
+import type { SignedInUser } from './signed-in-user.js';
 import { Session } from '../database/entities/session.entity.js';
 import { User } from '../database/entities/user.entity.js';
 import { AccountsService } from './accounts.service.js';
@@ -38,16 +39,19 @@ const LOCAL_WEB = 'http://localhost:3000,http://127.0.0.1:3000';
         },
       }),
     }),
-    // Slows down password guessing. Applied to signing in only.
+    // Slows down password guessing, at sign-in and when changing a password.
     ThrottlerModule.forRoot({
-      errorMessage: 'Too many sign-in attempts. Try again later.',
+      errorMessage: 'Too many attempts. Try again later.',
       throttlers: [
         {
           name: 'account',
           ttl: minutes(15),
           limit: 10,
-          getTracker: (request) =>
-            normalizeEmail(String((request as Request).body?.email)),
+          // The account being guessed at: named when signing in, else signed in.
+          getTracker: (request) => {
+            const { body, user } = request as Request & { user?: SignedInUser };
+            return user?.id ?? normalizeEmail(String(body?.email));
+          },
         },
         // Each check is deliberately costly, whichever email it names.
         {

@@ -130,6 +130,75 @@ describe('Accounts (e2e)', () => {
     }).expect(200);
   });
 
+  it('changes the password, keeping only this browser signed in', async () => {
+    await account('changer');
+    const login = async (secret: string) =>
+      cookieOf(
+        await signIn({ email: email('changer'), password: secret }).expect(200),
+      );
+    const here = await login(password);
+    const elsewhere = await login(password);
+    const change = (body: object) =>
+      request(app.getHttpServer())
+        .post('/api/auth/password')
+        .set('Cookie', here.split(';')[0])
+        .send(body);
+    const next = 'a brand new secret';
+
+    await change({ currentPassword: 'wrong one', newPassword: next }).expect(
+      400,
+    );
+    await change({ currentPassword: password, newPassword: 'short' }).expect(
+      400,
+    );
+    await change({ currentPassword: password, newPassword: password }).expect(
+      400,
+    );
+    await request(app.getHttpServer())
+      .post('/api/auth/password')
+      .send({ currentPassword: password, newPassword: next })
+      .expect(401);
+    await me(elsewhere).expect(200);
+
+    const done = await change({
+      currentPassword: password,
+      newPassword: next,
+    }).expect(204);
+    await me(cookieOf(done)).expect(200);
+    await me(here).expect(401);
+    await me(elsewhere).expect(401);
+    await signIn({ email: email('changer'), password }).expect(401);
+    await login(next);
+  });
+
+  it('shows and renames the organization of the account only', async () => {
+    const mine = await signedIn(app, organizations[0]);
+    const theirs = await signedIn(app, organizations[2]);
+    await mine
+      .http()
+      .patch('/api/settings/organization')
+      .send({ name: '  Renamed  ' })
+      .expect(200, { name: 'Renamed' });
+    const seen = async (who: typeof mine) =>
+      (
+        (await who.http().get('/api/settings').expect(200)).body as {
+          organization: { name: string };
+        }
+      ).organization.name;
+    expect(await seen(mine)).toBe('Renamed');
+    expect(await seen(theirs)).not.toBe('Renamed');
+    await mine
+      .http()
+      .patch('/api/settings/organization')
+      .send({ name: ' ' })
+      .expect(400);
+    await mine
+      .http()
+      .patch('/api/settings/organization')
+      .send({ name: 'x', id: organizations[2] })
+      .expect(400);
+  });
+
   it('keeps each organization to itself', async () => {
     const mine = await signedIn(app, organizations[0]);
     const theirs = await signedIn(app, organizations[2]);
@@ -150,7 +219,7 @@ describe('Accounts (e2e)', () => {
     for (let attempt = 0; attempt < 10; attempt++) await guess().expect(401);
     const refused = await guess().expect(429);
     expect(refused.body).toMatchObject({
-      message: 'Too many sign-in attempts. Try again later.',
+      message: 'Too many attempts. Try again later.',
     });
   });
 });
