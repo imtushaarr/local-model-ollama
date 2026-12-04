@@ -181,6 +181,21 @@ held by running requests live in memory: **run a single API process**.
 Projects, applications and external API consumers: `GET, POST /api/customers`
 and `GET, PATCH, DELETE /api/customers/:id`. Deleting one removes its keys.
 
+## Optimization
+
+The **Optimization** page (`GET /api/optimization`) works from successful
+requests of the last 30 days, per key and model:
+
+- **Cheaper models:** what the same tokens would cost on another selected model,
+  at today's prices (the key's own, else the model's). Shown when at least 10%
+  is saved. A model that keeps tool and image support is preferred; otherwise
+  what is lost is stated. Models without a price are never counted as free.
+- **Long replies:** thinking models averaging 300 output tokens or more.
+- **Comparison:** price, size, reply length and measured speed of each model.
+
+Only price is compared. Exorai stores no prompts or answers, so it cannot judge
+whether another model answers as well.
+
 ## CSV export
 
 **Export CSV** on the dashboard downloads a date range, optionally for one
@@ -260,11 +275,11 @@ The web app and API listen on `127.0.0.1` only. Before others can reach them:
 
 Done: layout and navigation, light/dark/system appearance, multi-tenant schema
 and migrations, provider connections and model selection, API keys with their
-controls, customers, AI gateway with usage tracking, dashboard, login, alerts, settings, CSV export.
+controls, customers, AI gateway with usage tracking, dashboard, login, alerts, settings, CSV export, optimization.
 
 The dashboard (`GET /api/dashboard?days=7|30|90&timezone=...`) shows totals,
 daily usage, a breakdown by customer, key and model, and the latest requests.
 Days follow the browser's time zone. Requests refused by a key's limits are not
 recorded.
 
-Next: optimization.
+Next: PDF export, and hosting before others can use it.

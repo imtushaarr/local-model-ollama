@@ -264,3 +264,39 @@ export interface Alerts {
 
 export const fetchAlerts = () =>
   api<Alerts>(`/alerts?${new URLSearchParams({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })}`);
+
+export interface Switch {
+  id: string;
+  keyName: string;
+  customerName: string;
+  current: { name: string; providerName: string; costUsd: string };
+  suggested: { name: string; providerName: string; costUsd: string };
+  savingUsd: string;
+  savingPercent: number;
+  requests: number;
+  missing: string[];
+  capabilitiesUnknown: boolean;
+  allowedOnKey: boolean;
+}
+
+export interface Optimization {
+  days: number;
+  requests: number;
+  potentialSavingUsd: string;
+  switches: Switch[];
+  thinking: { id: string; keyName: string; customerName: string; model: string; averageOutputTokens: number }[];
+  unpriced: { id: string; name: string; providerName: string }[];
+  models: {
+    id: string;
+    name: string;
+    providerName: string;
+    capabilities: string[];
+    sizeBytes: string | null;
+    inputPricePerMillionUsd: string;
+    outputPricePerMillionUsd: string;
+    priced: boolean;
+    requests: number;
+    averageOutputTokens: number | null;
+    outputTokensPerSecond: number | null;
+  }[];
+}

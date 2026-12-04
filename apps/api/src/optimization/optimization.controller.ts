@@ -1,10 +1,14 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Header } from '@nestjs/common';
+import { CurrentOrganization } from '../common/current-organization.js';
+import { OptimizationService } from './optimization.service.js';
 
 @Controller('optimization')
 export class OptimizationController {
-  // Placeholder response until the database schema exists.
+  constructor(private readonly optimization: OptimizationService) {}
+
   @Get()
-  get() {
-    return { recommendations: [] };
+  @Header('Cache-Control', 'no-store')
+  get(@CurrentOrganization() organizationId: string) {
+    return this.optimization.get(organizationId);
   }
 }
