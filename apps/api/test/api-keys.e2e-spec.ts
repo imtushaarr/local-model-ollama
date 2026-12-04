@@ -6,6 +6,7 @@ import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { fakeOllama } from './fake-ollama.js';
+import { signedIn } from './signed-in.js';
 
 interface Key {
   id: string;
@@ -22,6 +23,7 @@ interface Key {
 // Needs a migrated database. Everything created here is removed afterwards.
 describe('Customers and API keys (e2e)', () => {
   let app: INestApplication<App>;
+  let account: Awaited<ReturnType<typeof signedIn>>;
   let db: DataSource;
   let ollama: Awaited<ReturnType<typeof fakeOllama>>;
   let providerId: string;
@@ -37,15 +39,17 @@ describe('Customers and API keys (e2e)', () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api');
     await app.init();
+    account = await signedIn(app);
     db = app.get(DataSource);
   });
 
   afterAll(async () => {
+    await account?.remove();
     await app?.close();
     await ollama?.close();
   });
 
-  const http = () => request(app.getHttpServer());
+  const http = () => account.http();
   const post = (path: string, body: object = {}, status = 201) =>
     http().post(`/api${path}`).send(body).expect(status);
   const patch = (path: string, body: object, status = 200) =>

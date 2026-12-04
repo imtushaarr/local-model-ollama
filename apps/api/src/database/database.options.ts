@@ -6,7 +6,9 @@ import { Customer } from './entities/customer.entity.js';
 import { Model } from './entities/model.entity.js';
 import { Organization } from './entities/organization.entity.js';
 import { Provider } from './entities/provider.entity.js';
+import { Session } from './entities/session.entity.js';
 import { UsageRecord } from './entities/usage-record.entity.js';
+import { User } from './entities/user.entity.js';
 
 /** Shared by the running app and the migration command line. */
 export const databaseOptions = (url: string) =>
@@ -22,6 +24,8 @@ export const databaseOptions = (url: string) =>
       ApiKeyModel,
       UsageRecord,
       Alert,
+      User,
+      Session,
     ],
     migrations: [`${import.meta.dirname}/migrations/*.js`],
     // Schema changes go through migrations, never auto-sync.

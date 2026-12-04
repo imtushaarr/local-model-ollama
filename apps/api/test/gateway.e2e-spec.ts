@@ -3,13 +3,12 @@ import { createServer, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
-import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { ProviderCatalog } from '../src/providers/provider.catalog.js';
 import { fakeOllama } from './fake-ollama.js';
+import { signedIn } from './signed-in.js';
 
 const PROVIDER_KEY = 'sk-provider-0123456789';
 
@@ -34,6 +33,7 @@ interface Record_ {
 // Needs a migrated database. Everything created here is removed afterwards.
 describe('Gateway (e2e)', () => {
   let app: NestExpressApplication;
+  let account: Awaited<ReturnType<typeof signedIn>>;
   let db: DataSource;
   let url: string;
   let ollama: Awaited<ReturnType<typeof fakeOllama>>;
@@ -91,17 +91,19 @@ describe('Gateway (e2e)', () => {
     app = moduleRef.createNestApplication<NestExpressApplication>();
     configureApp(app);
     await app.listen(0, '127.0.0.1');
+    account = await signedIn(app);
     url = (await app.getUrl()).replace('[::1]', '127.0.0.1');
     db = app.get(DataSource);
   });
 
   afterAll(async () => {
+    await account?.remove();
     await app?.close();
     await ollama?.close();
     hosted?.close();
   });
 
-  const http = () => request(app.getHttpServer() as App);
+  const http = () => account.http();
   const post = async (path: string, body: object, status = 201) =>
     (await http().post(`/api${path}`).send(body).expect(status)).body as {
       id: string;

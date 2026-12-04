@@ -5,6 +5,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApiKeysModule } from './api-keys/api-keys.module.js';
 import { AlertsModule } from './alerts/alerts.module.js';
+import { AuthModule } from './auth/auth.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { databaseOptions } from './database/database.options.js';
@@ -23,6 +24,7 @@ import { SettingsModule } from './settings/settings.module.js';
       useFactory: (config: ConfigService) =>
         databaseOptions(config.getOrThrow<string>('DATABASE_URL')),
     }),
+    AuthModule,
     HealthModule,
     DashboardModule,
     ProvidersModule,

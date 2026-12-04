@@ -1,6 +1,6 @@
 # Exorai
 
-AI usage and cost tracking. This is the application skeleton.
+AI usage and cost tracking, with a gateway that issues keys for your models.
 
 | Part     | Tech                 | Location   | Local address         |
 | -------- | -------------------- | ---------- | --------------------- |
@@ -19,6 +19,7 @@ createdb exorai                    # first time only
 cp apps/api/.env.example apps/api/.env   # first time only, then set DATABASE_URL
                                          # and EXORAI_ENCRYPTION_KEY
 npm run db:migrate                 # create or update the tables
+npm run account                    # create your login
 npm run dev                        # web and API together
 ```
 
@@ -42,7 +43,9 @@ npm run db:revert # undo the latest migration
 
 | Table            | Holds |
 | ---------------- | ----- |
-| `organizations`  | Tenants. One default row until authentication exists. |
+| `organizations`  | Tenants. Each account belongs to one. |
+| `users`          | Accounts: email and a password hash. |
+| `sessions`       | Signed-in browsers. Only a hash of each cookie is stored. |
 | `providers`      | An organization's provider connections (Ollama, OpenAI, ...) and their health. |
 | `models`         | Models under a provider, enabled or not, with prices. |
 | `customers`      | Applications, projects or external API consumers. |
@@ -178,26 +181,50 @@ held by running requests live in memory: **run a single API process**.
 Projects, applications and external API consumers: `GET, POST /api/customers`
 and `GET, PATCH, DELETE /api/customers/:id`. Deleting one removes its keys.
 
-## Security before authentication
+## Accounts and login
 
-**Do not expose port 4000 to others yet.** The gateway checks Exorai keys, but
-the management routes beside it (providers, keys, customers) have no
-authentication. Giving customers access needs authentication first, or a proxy
-that forwards only `/api/v1/`.
+There is no sign-up page and no password reset: accounts are made in a terminal.
 
-The web app and API listen on `127.0.0.1` only; keep it that way for now. The API
-connects to whatever provider address it is given, so before others can use it,
-add authentication and restrict which addresses are allowed.
+```sh
+npm run account   # new email: creates it. Existing email: sets a new password.
+```
+
+The first account takes over everything created before accounts existed. Every
+later account starts with its own empty organization and sees nothing else.
+
+- Every page and every `/api` route needs a login, except `/api/health`,
+  `/api/auth/sign-in`, `/api/auth/sign-out` and the gateway (`/api/v1`), which
+  takes Exorai keys instead.
+- Passwords are hashed with scrypt. A login lasts up to 14 days and ends after
+  3 days without use. Changing a password logs the account out everywhere.
+- Sign-in is limited to 10 attempts per email in 15 minutes, and 30 a minute
+  overall. The counts live in memory.
+
+| Route (under `/api/auth`) | Does |
+| ------------------------- | ---- |
+| `POST /sign-in`           | `email`, `password`; sets the session cookie |
+| `POST /sign-out`          | Ends the session |
+| `GET /me`                 | The signed-in email |
+
+## Before exposing it
+
+The web app and API listen on `127.0.0.1` only. Before others can reach them:
+
+- Serve over HTTPS, and set `SESSION_COOKIE_SECURE=true` and `WEB_ORIGINS` to
+  the web app's address.
+- Remember that an account can point an Ollama connection at any address the API
+  can reach, and that accounts using the same Ollama share its models. Only
+  create accounts for people you trust with that.
 
 ## Status
 
 Done: layout and navigation, light/dark/system appearance, multi-tenant schema
 and migrations, provider connections and model selection, API keys with their
-controls, customers, AI gateway with usage tracking, dashboard.
+controls, customers, AI gateway with usage tracking, dashboard, login.
 
 The dashboard (`GET /api/dashboard?days=7|30|90&timezone=...`) shows totals,
 daily usage, a breakdown by customer, key and model, and the latest requests.
 Days follow the browser's time zone. Requests refused by a key's limits are not
 recorded.
 
-Next: authentication and authorization.
+Next: alerts, optimization and settings.

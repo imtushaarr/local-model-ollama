@@ -3,13 +3,13 @@ import { createServer, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { Machine } from '../src/providers/machine.js';
 import { ProviderCatalog } from '../src/providers/provider.catalog.js';
 import { fakeOllama } from './fake-ollama.js';
+import { signedIn } from './signed-in.js';
 
 const GOOD_KEY = 'sk-good-0123456789';
 const NEW_KEY = 'sk-new-0123456789';
@@ -25,6 +25,7 @@ interface Row {
 // Needs a migrated database. Everything created here is removed afterwards.
 describe('Integrations (e2e)', () => {
   let app: INestApplication<App>;
+  let account: Awaited<ReturnType<typeof signedIn>>;
   let db: DataSource;
   let ollama: Awaited<ReturnType<typeof fakeOllama>>;
   let hosted: Server;
@@ -69,6 +70,7 @@ describe('Integrations (e2e)', () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api');
     await app.init();
+    account = await signedIn(app);
     db = app.get(DataSource);
   });
 
@@ -76,12 +78,13 @@ describe('Integrations (e2e)', () => {
     if (created.length) {
       await db.query(`DELETE FROM providers WHERE id = ANY($1)`, [created]);
     }
+    await account?.remove();
     await app?.close();
     await ollama?.close();
     hosted?.close();
   });
 
-  const http = () => request(app.getHttpServer());
+  const http = () => account.http();
   const post = (path: string, body: object, status: number) =>
     http().post(`/api${path}`).send(body).expect(status);
   const get = async (path: string) =>

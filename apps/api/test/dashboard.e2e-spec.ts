@@ -1,16 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { DashboardService } from '../src/dashboard/dashboard.service.js';
+import { signedIn } from './signed-in.js';
 
 // Needs a migrated database. It works in organizations of its own, so that
 // real usage does not affect the figures, and removes them afterwards.
 describe('Dashboard (e2e)', () => {
   let app: NestExpressApplication;
+  let account: Awaited<ReturnType<typeof signedIn>>;
   let db: DataSource;
   let dashboard: DashboardService;
   const organization = randomUUID();
@@ -57,6 +58,7 @@ describe('Dashboard (e2e)', () => {
     app = moduleRef.createNestApplication<NestExpressApplication>();
     configureApp(app);
     await app.init();
+    account = await signedIn(app);
     db = app.get(DataSource);
     dashboard = app.get(DashboardService);
 
@@ -107,6 +109,7 @@ describe('Dashboard (e2e)', () => {
         [organization, empty],
       ]);
     }
+    await account?.remove();
     await app?.close();
   });
 
@@ -167,8 +170,7 @@ describe('Dashboard (e2e)', () => {
   });
 
   it('validates the range and time zone', async () => {
-    const get = (query: string) =>
-      request(app.getHttpServer()).get(`/api/dashboard${query}`);
+    const get = (query: string) => account.http().get(`/api/dashboard${query}`);
     const { body } = await get('?days=7&timezone=Asia/Kolkata').expect(200);
     expect((body as { daily: unknown[] }).daily).toHaveLength(7);
     await get('?days=8').expect(400);

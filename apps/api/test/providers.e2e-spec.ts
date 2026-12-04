@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { fakeOllama } from './fake-ollama.js';
+import { signedIn } from './signed-in.js';
 
 interface ModelBody {
   name: string;
@@ -17,6 +17,7 @@ interface ModelBody {
 // Needs a migrated database. Everything created here is removed afterwards.
 describe('Providers (e2e)', () => {
   let app: INestApplication<App>;
+  let account: Awaited<ReturnType<typeof signedIn>>;
   let ollama: Awaited<ReturnType<typeof fakeOllama>>;
   const created: string[] = [];
 
@@ -28,6 +29,7 @@ describe('Providers (e2e)', () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('api');
     await app.init();
+    account = await signedIn(app);
   });
 
   afterAll(async () => {
@@ -36,11 +38,12 @@ describe('Providers (e2e)', () => {
         .get(DataSource)
         .query(`DELETE FROM providers WHERE id = ANY($1)`, [created]);
     }
+    await account?.remove();
     await app?.close();
     await ollama?.close();
   });
 
-  const http = () => request(app.getHttpServer());
+  const http = () => account.http();
 
   const add = async (baseUrl: string) => {
     const response = await http()

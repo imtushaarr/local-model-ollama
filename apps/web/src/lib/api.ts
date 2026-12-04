@@ -11,6 +11,12 @@ export async function api<T>(
   }).catch(() => null);
 
   if (!response) throw new Error("Could not reach the Exorai API");
+  // The session ended. A wrong password is the login form's own business.
+  if (response.status === 401 && path !== "/auth/sign-in") {
+    // A full load on purpose: it drops everything the last session had in memory.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login");
+  }
   if (!response.ok) {
     const data = (await response.json().catch(() => null)) as {
       message?: string | string[];

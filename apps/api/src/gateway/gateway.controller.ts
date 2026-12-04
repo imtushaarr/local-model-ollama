@@ -8,15 +8,17 @@ import {
   Res,
   UseFilters,
 } from '@nestjs/common';
+import { Public } from '@nestjs/authentication';
 import type { Response } from 'express';
 import { GatewayFilter } from './gateway.filter.js';
 import { GatewayService } from './gateway.service.js';
 import type { Reply } from './gateway.service.js';
 
 /**
- * The address applications call, in OpenAI's shape. Unlike the rest of the API
- * it is authenticated, by an Exorai key.
+ * The address applications call, in OpenAI's shape. `@Public()` only exempts it
+ * from sign-in: every request must carry an Exorai key.
  */
+@Public()
 @Controller('v1')
 @UseFilters(GatewayFilter)
 export class GatewayController {

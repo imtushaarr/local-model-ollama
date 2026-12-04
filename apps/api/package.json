@@ -23,13 +23,16 @@
     "db:migrate": "node -e \"fs.rmSync('dist-db',{recursive:true,force:true})\" && tsc -p tsconfig.build.json --outDir dist-db && typeorm migration:run -d dist-db/database/data-source.js",
     "db:revert": "node -e \"fs.rmSync('dist-db',{recursive:true,force:true})\" && tsc -p tsconfig.build.json --outDir dist-db && typeorm migration:revert -d dist-db/database/data-source.js",
     "db:status": "node -e \"fs.rmSync('dist-db',{recursive:true,force:true})\" && tsc -p tsconfig.build.json --outDir dist-db && typeorm migration:show -d dist-db/database/data-source.js",
+    "account": "node -e \"fs.rmSync('dist-db',{recursive:true,force:true})\" && tsc -p tsconfig.build.json --outDir dist-db && node dist-db/auth/account.cli.js",
     "db:generate": "node -e \"fs.rmSync('dist-db',{recursive:true,force:true})\" && tsc -p tsconfig.build.json --outDir dist-db && typeorm migration:generate -d dist-db/database/data-source.js"
   },
   "dependencies": {
+    "@nestjs/authentication": "^1.0.0",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.0.1",
     "@nestjs/platform-express": "^12.0.1",
+    "@nestjs/throttler": "^6.8.0",
     "@nestjs/typeorm": "^12.0.3",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",

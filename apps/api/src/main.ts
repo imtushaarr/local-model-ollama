@@ -10,7 +10,7 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   const config = app.get(ConfigService);
-  // Bound to localhost only: the management API has no authentication yet.
+  // Bound to localhost unless HOST says otherwise.
   await app.listen(
     config.get<string>('PORT') ?? 4000,
     config.get<string>('HOST') ?? '127.0.0.1',

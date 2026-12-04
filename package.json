@@ -14,6 +14,7 @@
     "build": "npm run build --workspaces",
     "lint": "npm run lint --workspaces",
     "test": "npm run test -w @exorai/api && npm run test:e2e -w @exorai/api",
+    "account": "npm run account -w @exorai/api",
     "db:migrate": "npm run db:migrate -w @exorai/api",
     "db:revert": "npm run db:revert -w @exorai/api",
     "db:status": "npm run db:status -w @exorai/api"
