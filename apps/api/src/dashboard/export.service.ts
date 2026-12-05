@@ -1,9 +1,14 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { toCsv } from './csv.js';
 import type { Cell } from './csv.js';
-import type { ExportQuery } from './export.schemas.js';
+import type { ExportQuery, ReportQuery } from './export.schemas.js';
+import { toDollars, toUnits } from '../gateway/cost.js';
 
 /** A file is built in memory, and is refused rather than cut short. */
 export const MAX_ROWS = 100_000;
@@ -24,26 +29,13 @@ export class ExportService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   async csv(organizationId: string, query: ExportQuery) {
-    const { contents, from, to, timezone } = query;
-    const parameters = [
-      organizationId,
-      timezone,
-      from,
-      to,
-      query.customerId ?? null,
-      query.keySeriesId ?? null,
-    ];
     const { header, sql } =
-      contents === 'summary' ? summary() : requests(timezone);
-    const rows = await this.dataSource.query<Record<string, Cell>[]>(
-      `${sql} LIMIT ${MAX_ROWS + 1}`,
-      parameters,
+      query.contents === 'summary' ? summary() : requests(query.timezone);
+    const rows = await this.select<Record<string, Cell>>(
+      sql,
+      organizationId,
+      query,
     );
-    if (rows.length > MAX_ROWS) {
-      throw new BadRequestException(
-        `More than ${MAX_ROWS.toLocaleString('en-US')} lines. Choose fewer days, one customer or one key.`,
-      );
-    }
     return {
       rows: rows.length,
       // Columns are selected in the order of the header.
@@ -53,6 +45,99 @@ export class ExportService {
       ),
     };
   }
+
+  /** The summary as data, for a page to be printed or saved as PDF. */
+  async report(organizationId: string, query: ReportQuery) {
+    const [organization, customer, key, lines] = await Promise.all([
+      this.name(
+        `SELECT name FROM organizations WHERE id = $1`,
+        [organizationId],
+        'Organization',
+      ),
+      query.customerId
+        ? this.name(
+            `SELECT name FROM customers WHERE organization_id = $1 AND id = $2`,
+            [organizationId, query.customerId],
+            'Customer',
+          )
+        : null,
+      query.keySeriesId
+        ? this.name(
+            `SELECT name FROM api_keys WHERE organization_id = $1 AND series_id = $2
+              ORDER BY created_at DESC LIMIT 1`,
+            [organizationId, query.keySeriesId],
+            'API key',
+          )
+        : null,
+      this.select<ReportLine>(summary().sql, organizationId, query),
+    ]);
+    const total = (read: (line: ReportLine) => string | number) =>
+      lines.reduce((sum, line) => sum + Number(read(line)), 0);
+    return {
+      organization,
+      customer,
+      apiKey: key,
+      from: query.from,
+      to: query.to,
+      timezone: query.timezone,
+      lines,
+      totals: {
+        requests: total((line) => line.requests),
+        failed: total((line) => line.failed),
+        inputTokens: total((line) => line.input),
+        outputTokens: total((line) => line.output),
+        // Added in whole units, so the total is exactly the sum of the lines.
+        costUsd: toDollars(
+          lines.reduce((sum, line) => sum + toUnits(line.cost), 0n),
+        ),
+      },
+    };
+  }
+
+  private async select<T>(
+    sql: string,
+    organizationId: string,
+    query: ReportQuery,
+  ) {
+    const rows = await this.dataSource.query<T[]>(
+      `${sql} LIMIT ${MAX_ROWS + 1}`,
+      [
+        organizationId,
+        query.timezone,
+        query.from,
+        query.to,
+        query.customerId ?? null,
+        query.keySeriesId ?? null,
+      ],
+    );
+    if (rows.length > MAX_ROWS) {
+      throw new BadRequestException(
+        `More than ${MAX_ROWS.toLocaleString('en-US')} lines. Choose fewer days, one customer or one key.`,
+      );
+    }
+    return rows;
+  }
+
+  private async name(sql: string, parameters: string[], what: string) {
+    const [found] = await this.dataSource.query<{ name: string }[]>(
+      sql,
+      parameters,
+    );
+    if (!found) throw new NotFoundException(`${what} not found`);
+    return found.name;
+  }
+}
+
+export interface ReportLine {
+  customer: string | null;
+  key: string | null;
+  provider: string;
+  model: string;
+  requests: number;
+  failed: number;
+  input: string;
+  output: string;
+  cost: string;
 }
 
 /** One line for each customer, key and model. */

@@ -155,6 +155,48 @@ describe('CSV export (e2e)', () => {
     }
   });
 
+  it('reports the same totals as data, adding up exactly', async () => {
+    const { body } = await me
+      .http()
+      .get(`/api/dashboard/report?${range}`)
+      .expect(200);
+    expect(body).toMatchObject({
+      organization: 'Export test',
+      customer: null,
+      totals: {
+        requests: 3,
+        failed: 0,
+        inputTokens: 30,
+        outputTokens: 60,
+        costUsd: '0.70000000',
+      },
+    });
+    const one = await me
+      .http()
+      .get(
+        `/api/dashboard/report?${range}&customerId=${other}&keySeriesId=${series}`,
+      )
+      .expect(200);
+    expect(one.body).toMatchObject({
+      customer: 'Other',
+      apiKey: 'New',
+      lines: [],
+    });
+    // Another organization's customer or key is not even named.
+    await them
+      .http()
+      .get(`/api/dashboard/report?${range}&customerId=${acme}`)
+      .expect(404);
+    await them
+      .http()
+      .get(`/api/dashboard/report?${range}&keySeriesId=${series}`)
+      .expect(404);
+    await me
+      .http()
+      .get(`/api/dashboard/report?${range}&contents=summary`)
+      .expect(400);
+  });
+
   it('needs a login and a sensible range', async () => {
     await request(app.getHttpServer())
       .get(`/api/dashboard/export?${range}`)

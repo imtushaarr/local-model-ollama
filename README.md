@@ -209,6 +209,15 @@ The route is `GET /api/dashboard/export` with `contents` (`summary` or
 `requests`), `from`, `to`, `timezone` and optionally `customerId` or
 `keySeriesId`.
 
+## PDF export
+
+**Export PDF** on the dashboard opens a usage report for a date range, optionally
+for one customer or key: totals, a table per customer with a line for each key
+and model, and the overall amount. **Print or save as PDF** uses the browser's
+print window, where "Save as PDF" makes the file. It is a record of usage, not a
+tax invoice. The figures come from `GET /api/dashboard/report`, which takes
+`from`, `to`, `timezone` and optionally `customerId` or `keySeriesId`.
+
 ## Alerts
 
 The **Alerts** page and the count on the bell show what needs attention:
@@ -275,11 +284,12 @@ The web app and API listen on `127.0.0.1` only. Before others can reach them:
 
 Done: layout and navigation, light/dark/system appearance, multi-tenant schema
 and migrations, provider connections and model selection, API keys with their
-controls, customers, AI gateway with usage tracking, dashboard, login, alerts, settings, CSV export, optimization.
+controls, customers, AI gateway with usage tracking, dashboard, login, alerts,
+settings, CSV and PDF export, optimization.
 
 The dashboard (`GET /api/dashboard?days=7|30|90&timezone=...`) shows totals,
 daily usage, a breakdown by customer, key and model, and the latest requests.
 Days follow the browser's time zone. Requests refused by a key's limits are not
 recorded.
 
-Next: PDF export, and hosting before others can use it.
+Next: hosting before others can use it.

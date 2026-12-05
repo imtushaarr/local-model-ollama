@@ -300,3 +300,24 @@ export interface Optimization {
     outputTokensPerSecond: number | null;
   }[];
 }
+
+export interface Report {
+  organization: string;
+  customer: string | null;
+  apiKey: string | null;
+  from: string;
+  to: string;
+  timezone: string;
+  lines: {
+    customer: string | null;
+    key: string | null;
+    provider: string;
+    model: string;
+    requests: number;
+    failed: number;
+    input: string;
+    output: string;
+    cost: string;
+  }[];
+  totals: { requests: number; failed: number; inputTokens: number; outputTokens: number; costUsd: string };
+}

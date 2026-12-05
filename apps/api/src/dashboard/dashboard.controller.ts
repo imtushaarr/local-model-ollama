@@ -13,8 +13,8 @@ import { CurrentOrganization } from '../common/current-organization.js';
 import { dashboardQuery } from './dashboard.schemas.js';
 import type { DashboardQuery } from './dashboard.schemas.js';
 import { DashboardService } from './dashboard.service.js';
-import { exportQuery } from './export.schemas.js';
-import type { ExportQuery } from './export.schemas.js';
+import { exportQuery, reportQuery } from './export.schemas.js';
+import type { ExportQuery, ReportQuery } from './export.schemas.js';
 import { ExportService } from './export.service.js';
 
 @Controller('dashboard')
@@ -23,6 +23,16 @@ export class DashboardController {
     private readonly dashboard: DashboardService,
     private readonly exports: ExportService,
   ) {}
+
+  @Get('report')
+  @Header('Cache-Control', 'no-store')
+  @UsePipes(new StandardSchemaValidationPipe())
+  report(
+    @CurrentOrganization() organizationId: string,
+    @Query({ schema: reportQuery }) query: ReportQuery,
+  ) {
+    return this.exports.report(organizationId, query);
+  }
 
   @Get('export')
   @Header('Cache-Control', 'no-store')

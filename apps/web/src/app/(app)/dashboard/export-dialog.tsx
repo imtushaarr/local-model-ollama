@@ -1,6 +1,6 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { Download, FileText } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Modal } from "@/components/modal";
 import { Button, ErrorText, inputClass } from "@/components/ui";
@@ -19,7 +19,8 @@ function periods() {
   };
 }
 
-export function ExportDialog({ onClose }: { onClose: () => void }) {
+export function ExportDialog({ format, onClose }: { format: "csv" | "pdf"; onClose: () => void }) {
+  const pdf = format === "pdf";
   const [range, setRange] = useState(() => periods()["This month"]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [keys, setKeys] = useState<ApiKey[]>([]);
@@ -49,15 +50,20 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     event.preventDefault();
     const contents = String(new FormData(event.currentTarget).get("contents"));
     const query = new URLSearchParams({
-      contents,
       ...range,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       ...(customerId && { customerId }),
       ...(keySeriesId && { keySeriesId }),
     });
-    setBusy(true);
     setError(null);
     setMessage("");
+    if (pdf) {
+      // Its own tab, so that the dashboard stays as it is.
+      window.open(`/report?${query}`, "_blank", "noopener");
+      return;
+    }
+    query.set("contents", contents);
+    setBusy(true);
     try {
       const rows = await downloadCsv(`/dashboard/export?${query}`);
       setMessage(
@@ -87,7 +93,11 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   );
 
   return (
-    <Modal title="Export CSV" description="Opens in Excel, Numbers or Google Sheets" onClose={onClose}>
+    <Modal
+      title={pdf ? "Export PDF" : "Export CSV"}
+      description={pdf ? "A usage report to print or save as PDF" : "Opens in Excel, Numbers or Google Sheets"}
+      onClose={onClose}
+    >
       <form onSubmit={submit} className="space-y-4">
         <div className="flex gap-2">
           {Object.entries(periods()).map(([label, value]) => (
@@ -125,17 +135,20 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
             ))}
           </select>
         </label>
-        <label className="block text-sm font-medium">
-          Contents
-          <select className={`${inputClass} mt-1`} name="contents" defaultValue="summary">
-            <option value="summary">Totals per customer, key and model (for billing)</option>
-            <option value="requests">Every request, one per line</option>
-          </select>
-        </label>
+        {!pdf && (
+          <label className="block text-sm font-medium">
+            Contents
+            <select className={`${inputClass} mt-1`} name="contents" defaultValue="summary">
+              <option value="summary">Totals per customer, key and model (for billing)</option>
+              <option value="requests">Every request, one per line</option>
+            </select>
+          </label>
+        )}
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>Close</Button>
           <Button type="submit" variant="primary" disabled={busy}>
-            <Download className="size-4" aria-hidden /> {busy ? "Preparing…" : "Download"}
+            {pdf ? <FileText className="size-4" aria-hidden /> : <Download className="size-4" aria-hidden />}
+            {pdf ? "Open report" : busy ? "Preparing…" : "Download"}
           </Button>
         </div>
         <p role="status" className="text-sm text-muted">{message}</p>

@@ -4,7 +4,7 @@ import { Activity, CalendarClock, ChartColumn, Coins, DollarSign, Download, File
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Tabs } from "@/components/tabs";
-import { Button, Card, EmptyState, ErrorText, PageHeader, SoonButton, StatCard } from "@/components/ui";
+import { Button, Card, EmptyState, ErrorText, PageHeader, StatCard } from "@/components/ui";
 import { api, type Dashboard } from "@/lib/api";
 import { compact, count, duration, money } from "@/lib/format";
 import { Breakdown } from "./breakdown";
@@ -26,7 +26,7 @@ const fetchDashboard = (days: number) => {
 export function DashboardPanel() {
   const [days, setDays] = useState(30);
   const [data, setData] = useState<Dashboard | null>(null);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<"csv" | "pdf" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Usage arrives as keys are used, so keep asking.
@@ -66,16 +66,16 @@ export function DashboardPanel() {
         description="Usage and spend across your API keys. Updates every few seconds."
         actions={
           <>
-            <Button onClick={() => setExporting(true)}>
+            <Button onClick={() => setExporting("csv")}>
               <Download className="size-4" aria-hidden /> Export CSV
             </Button>
-            <SoonButton>
+            <Button onClick={() => setExporting("pdf")}>
               <FileText className="size-4" aria-hidden /> Export PDF
-            </SoonButton>
+            </Button>
           </>
         }
       />
-      {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      {exporting && <ExportDialog format={exporting} onClose={() => setExporting(null)} />}
       <Tabs label="Date range" options={ranges} value={days} onChange={setDays} />
       <ErrorText>{error}</ErrorText>
       {!data && !error && <p className="text-sm text-muted">Loading usage…</p>}
