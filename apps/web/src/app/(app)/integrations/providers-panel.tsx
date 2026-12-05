@@ -36,7 +36,7 @@ export function ProvidersPanel() {
   return (
     <>
       <PageHeader
-        title="Providers"
+        title="Integrations"
         description="Connect your AI providers and choose the models to use"
         actions={connect("primary")}
       />

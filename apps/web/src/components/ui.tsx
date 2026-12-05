@@ -101,7 +101,7 @@ export function Button({
 }: ComponentProps<"button"> & { variant?: "primary" | "secondary" }) {
   const look =
     variant === "primary"
-      ? "bg-accent-solid text-on-accent"
+      ? "border border-transparent bg-accent-solid text-on-accent"
       : "border border-border bg-raised";
   return (
     <button
@@ -112,8 +112,9 @@ export function Button({
   );
 }
 
+/** Text boxes, dates and dropdowns alike: the same height as a button. */
 export const inputClass =
-  "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
+  "block h-9.5 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-sm";
 
 export function ErrorText({ children }: { children: ReactNode }) {
   if (!children) return null;

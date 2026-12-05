@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, KeyRound, ListChecks, RefreshCw, Trash2 } from "lucide-react";
+import { KeyRound, ListChecks, RefreshCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, inputClass } from "@/components/ui";
@@ -82,10 +82,6 @@ export function ProviderCard({
           <Button variant="primary" disabled={busy !== null} onClick={onSelectModels}>
             <ListChecks className="size-4" aria-hidden /> Select models
           </Button>
-          <Button disabled={busy !== null} onClick={() => run("check", () => post("/check"))}>
-            <Activity className="size-4" aria-hidden />
-            {busy === "check" ? "Checking…" : "Check"}
-          </Button>
           <Button disabled={busy !== null} onClick={() => run("sync", () => post("/sync"))}>
             <RefreshCw className="size-4" aria-hidden />
             {busy === "sync" ? "Refreshing…" : "Refresh"}
@@ -158,7 +154,7 @@ export function ProviderCard({
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-border">
-              {["Selected model", "Max context", "Size", "Actions"].map((column) => (
+              {["Selected model", "Max context", ...(isOllama ? ["Size"] : []), "Actions"].map((column) => (
                 <th key={column} scope="col" className="px-2 py-2 font-medium whitespace-nowrap">
                   {column}
                 </th>
@@ -174,7 +170,7 @@ export function ProviderCard({
                   {!model.installed && <span className="block text-xs text-red-500">No longer available</span>}
                 </td>
                 <td className="px-2 py-3 whitespace-nowrap">{model.contextLength?.toLocaleString("en-US") ?? "—"}</td>
-                <td className="px-2 py-3 whitespace-nowrap">{formatSize(model.sizeBytes)}</td>
+                {isOllama && <td className="px-2 py-3 whitespace-nowrap">{formatSize(model.sizeBytes)}</td>}
                 <td className="px-2 py-3">
                   <div className="flex items-center gap-3">
                     <Link
@@ -199,7 +195,7 @@ export function ProviderCard({
             ))}
             {!selected?.length && (
               <tr>
-                <td colSpan={4} className="px-2 py-6 text-center text-muted">
+                <td colSpan={isOllama ? 4 : 3} className="px-2 py-6 text-center text-muted">
                   {selected ? "No models selected yet." : "Loading models…"}
                 </td>
               </tr>

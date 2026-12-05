@@ -18,10 +18,13 @@ export function CustomerFields({ customer }: { customer?: Customer }) {
           ))}
         </select>
       </label>
-      <label className="space-y-1 text-sm">
-        <span>External ID (optional)</span>
-        <input name="externalId" maxLength={255} defaultValue={customer?.externalId ?? ""} className={inputClass} />
-      </label>
+      {/* For matching your own system. Rarely wanted at first, so only offered when editing. */}
+      {customer && (
+        <label className="space-y-1 text-sm">
+          <span>External ID (optional)</span>
+          <input name="externalId" maxLength={255} defaultValue={customer.externalId ?? ""} className={inputClass} />
+        </label>
+      )}
     </>
   );
 }
@@ -29,5 +32,5 @@ export function CustomerFields({ customer }: { customer?: Customer }) {
 export const readCustomer = (form: FormData) => ({
   name: form.get("name"),
   audience: form.get("audience"),
-  externalId: String(form.get("externalId")).trim() || null,
+  externalId: String(form.get("externalId") ?? "").trim() || null,
 });

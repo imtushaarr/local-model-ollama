@@ -46,7 +46,7 @@ const NEW = "new";
 /** The fields of a customer being created along with the key. */
 function ownerFields(form: FormData) {
   const fields = new FormData();
-  for (const name of ["name", "audience", "externalId"]) {
+  for (const name of ["name", "audience"]) {
     fields.set(name, form.get(name) ?? "");
   }
   return fields;
@@ -83,7 +83,6 @@ export function KeyForm({
   apiKey,
   models,
   customers,
-  preselected = [],
   onSaved,
   onCancel,
 }: {
@@ -91,12 +90,11 @@ export function KeyForm({
   apiKey?: ApiKey;
   models: ModelOption[];
   customers: Customer[];
-  preselected?: string[];
   onSaved: (issued?: IssuedApiKey) => Promise<void>;
   onCancel: () => void;
 }) {
   const [selected, setSelected] = useState(
-    () => new Set(apiKey ? apiKey.models.map((entry) => entry.modelId) : preselected),
+    () => new Set(apiKey?.models.map((entry) => entry.modelId)),
   );
   const [owner, setOwner] = useState(customers[0]?.id ?? NEW);
   const [pending, setPending] = useState(false);
@@ -270,24 +268,24 @@ export function KeyForm({
         </div>
       </fieldset>
 
-      <fieldset className="space-y-3">
-        <legend className={heading}>Response settings</legend>
-        <div className="grid gap-3 sm:grid-cols-2">{basic.map(setting)}</div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="streaming" defaultChecked={settings.streaming ?? true} />
-          Allow streaming
-        </label>
-        <details>
-          <summary className="cursor-pointer text-sm text-accent">Advanced</summary>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      {/* The defaults suit most keys. Opened if a value in it needs correcting. */}
+      <details onInvalidCapture={(event) => (event.currentTarget.open = true)}>
+        <summary className="cursor-pointer text-sm font-semibold">Response settings</summary>
+        <div className="mt-3 space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {basic.map(setting)}
             {advanced.map(setting)}
             {input("stop_sequences", "Stop sequences (JSON list)", {
               defaultValue: settings.stop_sequences?.length ? JSON.stringify(settings.stop_sequences) : "",
               placeholder: '["END"]',
             })}
           </div>
-        </details>
-      </fieldset>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="streaming" defaultChecked={settings.streaming ?? true} />
+            Allow streaming (replies arrive as they are written)
+          </label>
+        </div>
+      </details>
 
       <ErrorText>{error}</ErrorText>
       <div className="flex justify-end gap-2">

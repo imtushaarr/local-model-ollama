@@ -53,8 +53,6 @@ export function ConnectDialog({
     }
   }
 
-  const group = (available: boolean) => catalog.filter((entry) => entry.available === available);
-
   return (
     <Modal
       title="Connect a Provider"
@@ -83,20 +81,13 @@ export function ConnectDialog({
             <option value="" disabled>
               Select a provider
             </option>
-            <optgroup label="Available">
-              {group(true).map((entry) => (
+            {catalog
+              .filter((entry) => entry.available)
+              .map((entry) => (
                 <option key={entry.type} value={entry.type}>
                   {entry.label}
                 </option>
               ))}
-            </optgroup>
-            <optgroup label="Coming soon">
-              {group(false).map((entry) => (
-                <option key={entry.type} value={entry.type} disabled>
-                  {entry.label}
-                </option>
-              ))}
-            </optgroup>
           </select>
         </label>
         <label className="block space-y-1 text-sm">

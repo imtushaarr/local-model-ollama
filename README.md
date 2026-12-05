@@ -84,7 +84,7 @@ npm run db:migrate
 - **OpenAI, OpenRouter, DeepSeek, Groq, NVIDIA, Mistral, xAI, Together,
   Fireworks and Cerebras** need an API key. The connection is saved only if the
   key can fetch the model list. NVIDIA offers no way to check a key.
-- Others are listed as coming soon.
+- Others are not offered yet.
 
 Provider keys are encrypted (AES-256-GCM) with `EXORAI_ENCRYPTION_KEY` from
 `apps/api/.env`, never returned by the API, and sent only to that provider's
@@ -180,8 +180,8 @@ held by running requests live in memory: **run a single API process**.
 
 Projects, applications and external API consumers: `GET, POST /api/customers`
 and `GET, PATCH, DELETE /api/customers/:id`. Deleting one removes its keys.
-**Customer usage** on that page shows each customer's requests, tokens, spend
-and share over 7, 30 or 90 days.
+The list on that page shows each customer's active keys, requests, tokens and
+spend over 7, 30 or 90 days. An external ID is set when editing a customer.
 
 ## Optimization
 

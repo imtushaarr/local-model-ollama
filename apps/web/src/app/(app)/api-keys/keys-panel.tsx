@@ -9,7 +9,6 @@ import { api, type ApiKey, type Customer, type IssuedApiKey, type ModelOption } 
 import { KeyForm } from "./key-form";
 import { Connect } from "./connect";
 import { KeyRow } from "./key-row";
-import { ModelChooser } from "./model-chooser";
 import { NewSecret } from "./new-secret";
 
 const fetchAll = () =>
@@ -17,7 +16,6 @@ const fetchAll = () =>
 
 export function KeysPanel() {
   const [data, setData] = useState<Awaited<ReturnType<typeof fetchAll>> | null>(null);
-  const [chosen, setChosen] = useState(new Set<string>());
   const [editing, setEditing] = useState<ApiKey | "new" | null>(null);
   const [issued, setIssued] = useState<IssuedApiKey | null>(null);
   const [showRevoked, setShowRevoked] = useState(false);
@@ -83,22 +81,10 @@ export function KeysPanel() {
         <NewSecret
           key={issued.id}
           issued={issued}
-          onDone={() => {
-            setIssued(null);
-            setChosen(new Set());
-          }}
+          onDone={() => setIssued(null)}
         />
       )}
       {!data && !error && <p className="text-sm text-muted">Loading API keys…</p>}
-      {data && (
-        <ModelChooser
-          models={models.filter((model) => model.enabled)}
-          chosen={chosen}
-          onChange={setChosen}
-          disabled={blocked}
-          onCreate={() => setEditing("new")}
-        />
-      )}
       {data && (
         <Card
           title="Keys"
@@ -116,7 +102,7 @@ export function KeysPanel() {
             <EmptyState
               icon={KeyRound}
               title="No API keys"
-              description="Tick one or more models above and create a key for a project or customer."
+              description="Create a key to let a project or customer use your models."
             />
           )}
           <ul className="divide-y divide-border">
@@ -164,7 +150,6 @@ export function KeysPanel() {
             apiKey={editing === "new" ? undefined : editing}
             models={models}
             customers={customers}
-            preselected={[...chosen]}
             onCancel={() => setEditing(null)}
             onSaved={async (created) => {
               // Show a new key first: a failed reload must not lose it.

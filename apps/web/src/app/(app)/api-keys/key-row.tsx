@@ -54,12 +54,9 @@ export function KeyRow({
           {creditLimitUsd === null
             ? `Spent ${dollars(spentUsd)} · unlimited credit`
             : `Spent ${dollars(spentUsd)} of ${dollars(creditLimitUsd)}`}
-          {requestsPerMinute && ` · ${requestsPerMinute}/min`}
+          {` · ${count(apiKey.requests)} ${apiKey.requests === 1 ? "request" : "requests"}`}
+          {requestsPerMinute && ` · limit ${requestsPerMinute}/min`}
           {expiresAt && ` · expires ${date(expiresAt)}`}
-        </p>
-        <p className="text-sm text-muted">
-          {count(apiKey.requests)} {apiKey.requests === 1 ? "request" : "requests"} · {count(apiKey.inputTokens)} tokens in ·{" "}
-          {count(apiKey.outputTokens)} out
         </p>
       </div>
       {!apiKey.revokedAt && (
