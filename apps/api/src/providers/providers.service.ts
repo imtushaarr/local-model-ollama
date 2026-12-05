@@ -20,6 +20,7 @@ import { isInstalled } from './installed.js';
 import { OllamaClient } from './ollama.client.js';
 import { OpenAiCompatibleClient } from './openai-compatible.client.js';
 import { ProviderCatalog } from './provider.catalog.js';
+import { assertAllowedAddress } from './address-policy.js';
 import {
   ProviderKeyRejectedError,
   ProviderUnavailableError,
@@ -63,6 +64,9 @@ export class ProvidersService {
     const name =
       input.name ?? (await this.freeName(organizationId, input.type));
     if (input.type === 'ollama') {
+      await assertAllowedAddress(input.baseUrl).catch((error: Error) => {
+        throw new BadRequestException(error.message);
+      });
       await this.unique(() =>
         this.providers.insert({ ...input, id, name, organizationId }),
       );

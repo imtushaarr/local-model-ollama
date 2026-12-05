@@ -1,3 +1,4 @@
+import { AddressNotAllowedError } from '../providers/address-policy.js';
 import { UpstreamError } from './gateway.error.js';
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
@@ -13,6 +14,8 @@ export interface UpstreamRequest {
   signal: AbortSignal;
   /** Never to appear in anything passed back. */
   secret?: string;
+  /** For an address a user chose, one that restricts where it may lead. */
+  fetch?: (url: string, init: RequestInit) => Promise<Response>;
 }
 
 /**
@@ -61,6 +64,9 @@ async function attemptOnce(request: UpstreamRequest): Promise<Upstream> {
       );
     }
     if (error instanceof UpstreamError) return error;
+    if (error instanceof AddressNotAllowedError) {
+      return new UpstreamError(502, error.message);
+    }
     return new UpstreamError(
       502,
       'The connection to the provider failed',
@@ -71,7 +77,7 @@ async function attemptOnce(request: UpstreamRequest): Promise<Upstream> {
   restart();
   let response: Response;
   try {
-    response = await fetch(request.url, {
+    response = await (request.fetch ?? fetch)(request.url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...request.headers },
       body: JSON.stringify(request.body),

@@ -6,6 +6,12 @@ import { Modal } from "@/components/modal";
 import { Button, ErrorText, inputClass } from "@/components/ui";
 import { api, type CatalogEntry, type Provider } from "@/lib/api";
 
+/** Only in development is an Ollama on this computer reachable without being allowed first. */
+const ollama =
+  process.env.NODE_ENV === "development"
+    ? { address: "http://127.0.0.1:11434", hint: "Ollama on your own machine needs no API key." }
+    : { address: "", hint: "Enter a public address, or one this server’s operator has allowed. No API key is needed." };
+
 export function ConnectDialog({
   onClose,
   onConnected,
@@ -97,8 +103,15 @@ export function ConnectDialog({
         {chosen && !chosen.needsKey ? (
           <label className="block space-y-1 text-sm">
             <span className="font-medium">Address</span>
-            <input name="baseUrl" type="url" required defaultValue="http://127.0.0.1:11434" className={inputClass} />
-            <span className="block text-muted">Ollama on your own machine needs no API key.</span>
+            <input
+              name="baseUrl"
+              type="url"
+              required
+              defaultValue={ollama.address}
+              placeholder="https://ollama.example.com"
+              className={inputClass}
+            />
+            <span className="block text-muted">{ollama.hint}</span>
           </label>
         ) : (
           <div className="space-y-1 text-sm">

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ErrorListener } from "@/components/error-listener";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
@@ -21,7 +22,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="flex min-h-screen flex-col md:flex-row">{children}</body>
+      <body className="flex min-h-screen flex-col md:flex-row">
+        {children}
+        <ErrorListener />
+      </body>
     </html>
   );
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { providerFetch } from '../providers/address-policy.js';
 import type {
   ChatAdapter,
   ChatCall,
@@ -73,6 +74,7 @@ export class OllamaAdapter implements ChatAdapter {
     const format = request.response_format;
     return send({
       url: `${this.baseUrl}/api/chat`,
+      fetch: providerFetch,
       timeoutMs: call.timeoutMs,
       retries: call.retries,
       signal: call.signal,

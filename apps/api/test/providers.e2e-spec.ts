@@ -107,15 +107,20 @@ describe('Providers (e2e)', () => {
       .expect(502);
   });
 
-  it.each(['file:///etc/passwd', 'http://user:pw@localhost:11434', 'nonsense'])(
-    'rejects the address %s',
-    async (baseUrl) => {
-      await http()
-        .post('/api/providers')
-        .send({ type: 'ollama', name: randomUUID(), baseUrl })
-        .expect(400);
-    },
-  );
+  it.each([
+    'file:///etc/passwd',
+    'http://user:pw@localhost:11434',
+    'nonsense',
+    // Internal places this server must not be pointed at.
+    'http://169.254.169.254',
+    'http://10.0.0.5:11434',
+    'http://[::1]:11434',
+  ])('rejects the address %s', async (baseUrl) => {
+    await http()
+      .post('/api/providers')
+      .send({ type: 'ollama', name: randomUUID(), baseUrl })
+      .expect(400);
+  });
 
   it('refuses changes that are not sent as JSON', async () => {
     await http()

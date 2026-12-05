@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { AddressNotAllowedError, providerFetch } from './address-policy.js';
 import { ProviderUnavailableError } from './provider.errors.js';
 import type { DiscoveredModel } from './provider.errors.js';
 
@@ -94,7 +95,7 @@ export class OllamaClient {
     };
 
     try {
-      const response = await fetch(`${baseUrl}/api/pull`, {
+      const response = await providerFetch(`${baseUrl}/api/pull`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ model: name, stream: true }),
@@ -142,7 +143,7 @@ export class OllamaClient {
   ): Promise<T> {
     let response: Response;
     try {
-      response = await fetch(`${baseUrl}${path}`, {
+      response = await providerFetch(`${baseUrl}${path}`, {
         method: body ? 'POST' : 'GET',
         headers: body ? { 'content-type': 'application/json' } : undefined,
         body: body ? JSON.stringify(body) : undefined,
@@ -150,6 +151,7 @@ export class OllamaClient {
         signal: AbortSignal.timeout(10_000),
       });
     } catch (error) {
+      if (error instanceof AddressNotAllowedError) throw error;
       throw new ProviderUnavailableError(
         error instanceof Error && error.name === 'TimeoutError'
           ? 'Ollama did not answer in time'

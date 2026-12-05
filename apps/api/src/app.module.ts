@@ -15,10 +15,13 @@ import { ProvidersModule } from './providers/providers.module.js';
 import { ModelsModule } from './models/models.module.js';
 import { OptimizationModule } from './optimization/optimization.module.js';
 import { SettingsModule } from './settings/settings.module.js';
+import { SingleInstance } from './common/single-instance.js';
+import { validateEnvironment } from './config/production.js';
+import { MonitoringModule } from './monitoring/monitoring.module.js';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>
@@ -35,7 +38,11 @@ import { SettingsModule } from './settings/settings.module.js';
     AlertsModule,
     OptimizationModule,
     SettingsModule,
+    MonitoringModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: JsonRequestsGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: JsonRequestsGuard },
+    SingleInstance,
+  ],
 })
 export class AppModule {}

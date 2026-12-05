@@ -59,8 +59,8 @@ function Summary({
     byCost ? Number(row.costUsd) / Number(data.totals.costUsd) : row.requests / data.totals.requests;
   const barLabel = byCost ? "Share of spend" : "Share of requests";
   const number = "px-1.5 py-3 text-right whitespace-nowrap @sm:px-2";
-  // Tokens give way to the name on the narrowest screens.
-  const tokens = "hidden @2xs:table-cell";
+  // Tokens give way to the name on phones; "View all" still has them.
+  const tokens = "hidden @sm:table-cell";
 
   return (
     <section className="@container min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5">
@@ -78,7 +78,7 @@ function Summary({
             <tr className="border-b border-border">
               <th scope="col" className="w-full px-1.5 py-2 font-medium @sm:px-2">{label}</th>
               {bars && (
-                <th scope="col" className="hidden px-2 py-2 @sm:table-cell">
+                <th scope="col" className="hidden px-2 py-2 @md:table-cell">
                   <span className="sr-only">{barLabel}</span>
                 </th>
               )}
@@ -107,12 +107,12 @@ function Summary({
                         <span className="line-clamp-2 wrap-anywhere">{row.name}</span>
                         {twin && <span className="block truncate text-xs font-normal text-muted">{row.detail}</span>}
                         {/* Under the name where there is no room beside it. */}
-                        {bars && <span className="mt-1.5 block @sm:hidden">{bar}</span>}
+                        {bars && <span className="mt-1.5 block @md:hidden">{bar}</span>}
                       </span>
                     </span>
                   </th>
                   {bars && (
-                    <td className="hidden px-2 py-3 @sm:table-cell" title={`${barLabel}: ${percent}`}>
+                    <td className="hidden px-2 py-3 @md:table-cell" title={`${barLabel}: ${percent}`}>
                       <div className="w-20 @lg:w-36">{bar}</div>
                       <span className="sr-only">{percent}</span>
                     </td>

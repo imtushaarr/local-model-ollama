@@ -5,6 +5,7 @@ import {
   Get,
   Header,
   HttpCode,
+  Ip,
   Post,
   StandardSchemaValidationPipe,
   UnauthorizedException,
@@ -22,7 +23,9 @@ import type { SessionRecord } from '@nestjs/authentication';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { AccountsService } from './accounts.service.js';
 import { changePassword, signIn } from './auth.schemas.js';
+import { clientAddress } from './client-address.js';
 import type { ChangePassword, SignIn } from './auth.schemas.js';
+import { SignInDelays } from './sign-in-delays.js';
 import type { SignedInUser } from './signed-in-user.js';
 
 @Controller('auth')
@@ -31,6 +34,7 @@ export class AuthController {
     private readonly accounts: AccountsService,
     private readonly sessions: SignInService,
     private readonly allSessions: SessionService,
+    private readonly delays: SignInDelays,
   ) {}
 
   @Public()
@@ -38,9 +42,14 @@ export class AuthController {
   @HttpCode(200)
   @UseGuards(ThrottlerGuard)
   @UsePipes(new StandardSchemaValidationPipe())
-  async signIn(@Body({ schema: signIn }) body: SignIn) {
+  async signIn(@Body({ schema: signIn }) body: SignIn, @Ip() ip: string) {
+    const who = `${clientAddress(ip)}|${body.email}`;
     const user = await this.accounts.verify(body.email, body.password);
-    if (!user) throw new UnauthorizedException('Wrong email or password');
+    if (!user) {
+      await this.delays.failed(who);
+      throw new UnauthorizedException('Wrong email or password');
+    }
+    this.delays.succeeded(who);
     await this.sessions.signIn(user.id, { method: 'password' });
     return { email: user.email };
   }

@@ -90,6 +90,13 @@ Provider keys are encrypted (AES-256-GCM) with `EXORAI_ENCRYPTION_KEY` from
 `apps/api/.env`, never returned by the API, and sent only to that provider's
 fixed address. Back that setting up: without it, stored keys cannot be read.
 
+An Ollama address must be public, or listed by the server operator in
+`PROVIDER_ALLOWED_HOSTS` (`host:port`, comma-separated). Unset, outside
+production, this computer's Ollama on port 11434 is allowed. Everything else
+private, loopback or link-local is refused, both when saved and when called.
+Every account can reach what is listed, and accounts using the same Ollama share
+its models.
+
 | Route (under `/api/providers`)   | Does |
 | -------------------------------- | ---- |
 | `GET /catalog`                   | Providers that can be chosen |
@@ -259,8 +266,14 @@ later account starts with its own empty organization and sees nothing else.
   takes Exorai keys instead.
 - Passwords are hashed with scrypt. A login lasts up to 14 days and ends after
   3 days without use. Changing a password logs the account out everywhere.
-- Sign-in is limited to 10 attempts per email in 15 minutes, and 30 a minute
-  overall; changing a password likewise, per account. The counts live in memory.
+- Sign-in is limited to 10 attempts per email from one address in 15 minutes,
+  and 30 a minute per address; wrong passwords also answer more slowly. Someone
+  else's guessing does not lock the owner out. Changing a password is limited
+  per account. The counts live in memory.
+- Without a terminal, from a built API:
+  `echo "$PASSWORD" | node dist/auth/account.cli.js --email you@example.com --password-stdin`
+  (or `ACCOUNT_EMAIL` and `ACCOUNT_PASSWORD_FILE`). An existing account is left
+  alone unless `--reset` is added.
 
 | Route (under `/api/auth`) | Does |
 | ------------------------- | ---- |
@@ -272,15 +285,66 @@ later account starts with its own empty organization and sees nothing else.
 `GET /api/settings` returns the email and organization, and
 `PATCH /api/settings/organization` renames it (`name`).
 
-## Before exposing it
+## Deploying
 
-The web app and API listen on `127.0.0.1` only. Before others can reach them:
+`compose.yaml` runs PostgreSQL, migrations, the API, the web app, Caddy (HTTPS),
+backups and a health monitor. The server needs Docker with Compose, ports 80 and
+443 open, and a domain pointing at it.
 
-- Serve over HTTPS, and set `SESSION_COOKIE_SECURE=true` and `WEB_ORIGINS` to
-  the web app's address.
-- Remember that an account can point an Ollama connection at any address the API
-  can reach, and that accounts using the same Ollama share its models. Only
-  create accounts for people you trust with that.
+```sh
+cp .env.production.example .env.production && chmod 600 .env.production  # fill it in
+docker compose --env-file .env.production up -d --build
+
+# Create your login (the password is read from standard input, not shown).
+read -rs PASSWORD && printf '%s\n' "$PASSWORD" |
+  docker compose --env-file .env.production exec -T api \
+  node dist/auth/account.cli.js --email you@example.com --password-stdin
+```
+
+- Keep `.env.production` out of git, with a copy of its secrets elsewhere.
+- Run **one API**. Rate limits, reserved credit and model downloads are in its
+  memory; a second one refuses to start.
+- With `NODE_ENV=production` the API will not start unless
+  `SESSION_COOKIE_SECURE=true`, `WEB_ORIGINS` is `https://`, `TRUST_PROXY` is
+  set and the encryption key is valid. `compose.yaml` sets these.
+- `API_URL` is fixed into the web app when it is built (a build argument).
+- If another proxy or CDN is put in front of Caddy, configure Caddy to trust it,
+  or every visitor counts as one address.
+- For models on the server itself, add `--profile ollama`, set
+  `PROVIDER_ALLOWED_HOSTS=ollama:11434` and connect `http://ollama:11434`.
+
+### Updating
+
+`.github/workflows/ci.yml` tests every push and starts the whole stack once.
+**Deploy** (Actions tab, run by hand) copies `main` to the server over SSH, backs
+up the database, rebuilds and restarts; the secrets it needs are listed at the
+top of `deploy.yml`. Or on the server: `docker compose --env-file .env.production up -d --build`.
+
+### Backups
+
+The `backup` service writes a gpg-encrypted dump at start and every 24 hours to
+`backups/database/` (kept 14 days), and an encrypted copy of
+`EXORAI_ENCRYPTION_KEY`, under its own passphrase, to `backups/key/`.
+
+**These stay on the server.** Copy both folders elsewhere on a schedule, and keep
+the two passphrases somewhere that is not the server.
+
+```sh
+alias dc='docker compose --env-file .env.production'
+dc run --rm backup backup.sh                 # back up now
+dc stop api web                              # before restoring
+dc run --rm backup restore.sh /backups/database/<file>.dump.gpg --yes
+dc up -d
+gpg -d backups/key/encryption-key-<id>.gpg   # recover the encryption key
+```
+
+### Monitoring
+
+Set `ERROR_WEBHOOK_URL` to a Slack or Discord incoming webhook. It receives API,
+web-server and browser errors (secrets and email addresses removed; no request
+bodies), outages of the web app, API or database, and failed or stale backups.
+The monitor runs on the same server, so also point an outside uptime service at
+`https://your-domain/api/health` to hear about the server itself going down.
 
 ## Status
 
@@ -297,4 +361,4 @@ daily usage, the top five models and customers, and the five latest requests.
 Days follow the browser's time zone. Requests refused by a key's limits are not
 recorded.
 
-Next: hosting before others can use it.
+Next: a server and domain to deploy to.

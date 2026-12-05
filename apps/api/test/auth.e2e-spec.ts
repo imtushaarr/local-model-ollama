@@ -6,6 +6,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { saveAccount } from '../src/auth/accounts.js';
+import { SignInDelays } from '../src/auth/sign-in-delays.js';
 import { configureApp } from '../src/configure-app.js';
 import { signedIn } from './signed-in.js';
 
@@ -39,9 +40,13 @@ describe('Accounts (e2e)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PasswordHasher)
       .useValue(hasher)
+      .overrideProvider(SignInDelays)
+      .useValue(new SignInDelays(1))
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>();
     configureApp(app);
+    // As behind the reverse proxy, so that tests can call from other addresses.
+    app.set('trust proxy', 1);
     await app.init();
     db = app.get(DataSource);
     await db.query(
@@ -214,12 +219,51 @@ describe('Accounts (e2e)', () => {
     await mine.http().get(`/api/customers/${id}`).expect(200);
   });
 
-  it('slows down password guessing', async () => {
-    const guess = () => signIn({ email: email('target'), password: 'guess' });
-    for (let attempt = 0; attempt < 10; attempt++) await guess().expect(401);
-    const refused = await guess().expect(429);
-    expect(refused.body).toMatchObject({
-      message: 'Too many attempts. Try again later.',
+  describe('password guessing', () => {
+    const from = (address: string, body: object) =>
+      signIn(body).set('X-Forwarded-For', address);
+
+    it('is stopped after ten tries at one account', async () => {
+      const guess = () =>
+        from('198.51.100.1', { email: email('target'), password: 'guess' });
+      for (let attempt = 0; attempt < 10; attempt++) await guess().expect(401);
+      const refused = await guess().expect(429);
+      expect(refused.body).toMatchObject({
+        message: 'Too many attempts. Try again later.',
+      });
+    });
+
+    it('does not lock the owner out from another address', async () => {
+      await account('victim');
+      const attacker = '198.51.100.2';
+      for (let attempt = 0; attempt < 10; attempt++) {
+        await from(attacker, {
+          email: email('victim'),
+          password: 'guess',
+        }).expect(401);
+      }
+      await from(attacker, { email: email('victim'), password }).expect(429);
+      await from('198.51.100.3', { email: email('victim'), password }).expect(
+        200,
+      );
+    });
+
+    it('limits an address that tries many emails, and only that one', async () => {
+      await account('bystander');
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await from('198.51.100.4', {
+          email: email(`made-up-${attempt}`),
+          password: 'guess',
+        }).expect(401);
+      }
+      await from('198.51.100.4', {
+        email: email('made-up'),
+        password: 'guess',
+      }).expect(429);
+      await from('198.51.100.5', {
+        email: email('bystander'),
+        password,
+      }).expect(200);
     });
   });
 });

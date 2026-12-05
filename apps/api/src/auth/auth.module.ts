@@ -10,8 +10,10 @@ import { User } from '../database/entities/user.entity.js';
 import { AccountsService } from './accounts.service.js';
 import { normalizeEmail } from './accounts.js';
 import { AuthController } from './auth.controller.js';
+import { clientAddress } from './client-address.js';
 import { SESSION_COOKIE } from './session-cookie.js';
 import { SessionAuth } from './session.auth.js';
+import { SignInDelays } from './sign-in-delays.js';
 import { DatabaseSessionStore } from './session.store.js';
 
 /** Where the web app is served from, unless WEB_ORIGINS says otherwise. */
@@ -40,6 +42,8 @@ const LOCAL_WEB = 'http://localhost:3000,http://127.0.0.1:3000';
       }),
     }),
     // Slows down password guessing, at sign-in and when changing a password.
+    // Every limit includes who is calling: nothing a stranger sends can use up
+    // the attempts of the account's owner somewhere else.
     ThrottlerModule.forRoot({
       errorMessage: 'Too many attempts. Try again later.',
       throttlers: [
@@ -47,23 +51,29 @@ const LOCAL_WEB = 'http://localhost:3000,http://127.0.0.1:3000';
           name: 'account',
           ttl: minutes(15),
           limit: 10,
-          // The account being guessed at: named when signing in, else signed in.
+          // Signed in, the account itself; else this caller against that email.
           getTracker: (request) => {
-            const { body, user } = request as Request & { user?: SignedInUser };
-            return user?.id ?? normalizeEmail(String(body?.email));
+            const { body, user, ip } = request as Request & {
+              user?: SignedInUser;
+              body?: { email?: unknown };
+            };
+            return (
+              user?.id ??
+              `${clientAddress(ip)}|${normalizeEmail(String(body?.email))}`
+            );
           },
         },
-        // Each check is deliberately costly, whichever email it names.
-        {
-          name: 'everyone',
-          ttl: minutes(1),
-          limit: 30,
-          getTracker: () => 'all',
-        },
+        // One address, whichever emails it names. The default tracker.
+        { name: 'address', ttl: minutes(1), limit: 30 },
       ],
     }),
   ],
   controllers: [AuthController],
-  providers: [AccountsService, SessionAuth, DatabaseSessionStore],
+  providers: [
+    AccountsService,
+    SessionAuth,
+    DatabaseSessionStore,
+    { provide: SignInDelays, useFactory: () => new SignInDelays() },
+  ],
 })
 export class AuthModule {}

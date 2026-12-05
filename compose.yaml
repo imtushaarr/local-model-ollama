@@ -1,0 +1,161 @@
+# A production server for Exorai. Copy .env.production.example to
+# .env.production, fill it in, then:
+#   docker compose --env-file .env.production up -d --build
+name: exorai
+
+x-api-image: &api-image
+  image: exorai-api
+  build:
+    context: .
+    target: api
+
+x-database-url: &database-url postgresql://exorai:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/exorai
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: exorai
+      POSTGRES_DB: exorai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, exorai, -d, exorai]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  migrate:
+    <<: *api-image
+    command: [node, dist/database/migrate.cli.js]
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    logging: *logging
+
+  # Keep it at one: rate limits and reserved credit are kept in its memory, and
+  # a second one refuses to start.
+  api:
+    <<: *api-image
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *database-url
+      EXORAI_ENCRYPTION_KEY: ${EXORAI_ENCRYPTION_KEY:?set EXORAI_ENCRYPTION_KEY}
+      SESSION_COOKIE_SECURE: "true"
+      WEB_ORIGINS: https://${EXORAI_DOMAIN:?set EXORAI_DOMAIN}
+      # Caddy, and only Caddy, stands in front.
+      TRUST_PROXY: "1"
+      PROVIDER_ALLOWED_HOSTS: ${PROVIDER_ALLOWED_HOSTS:-}
+      ERROR_WEBHOOK_URL: ${ERROR_WEBHOOK_URL:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, wget, -qO-, "http://127.0.0.1:4000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *logging
+
+  web:
+    image: exorai-web
+    build:
+      context: .
+      target: web
+      args:
+        API_URL: http://api:4000
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:4000
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -qO-, "http://127.0.0.1:3000/login"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *logging
+
+  # HTTPS, with certificates obtained and renewed by itself.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      EXORAI_DOMAIN: ${EXORAI_DOMAIN:?set EXORAI_DOMAIN}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+      - api
+    logging: *logging
+
+  backup:
+    image: exorai-backup
+    build:
+      context: deploy/backup
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *database-url
+      EXORAI_ENCRYPTION_KEY: ${EXORAI_ENCRYPTION_KEY:?set EXORAI_ENCRYPTION_KEY}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?set BACKUP_PASSPHRASE}
+      KEY_BACKUP_PASSPHRASE: ${KEY_BACKUP_PASSPHRASE:?set KEY_BACKUP_PASSPHRASE}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      ERROR_WEBHOOK_URL: ${ERROR_WEBHOOK_URL:-}
+    volumes:
+      - ${BACKUP_PATH:-./backups}/database:/backups/database
+      - ${BACKUP_PATH:-./backups}/key:/backups/key
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    logging: *logging
+
+  monitor:
+    <<: *api-image
+    command: [node, dist/monitoring/monitor.cli.js]
+    restart: unless-stopped
+    environment:
+      MONITOR_API_URL: http://api:4000/api/health
+      MONITOR_WEB_URL: http://web:3000/login
+      MONITOR_BACKUP_DIR: /backups
+      ERROR_WEBHOOK_URL: ${ERROR_WEBHOOK_URL:-}
+    volumes:
+      - ${BACKUP_PATH:-./backups}/database:/backups:ro
+    logging: *logging
+
+  # Optional: models on this server. Start with `--profile ollama` and set
+  # PROVIDER_ALLOWED_HOSTS=ollama:11434, then add http://ollama:11434.
+  ollama:
+    image: ollama/ollama
+    profiles: [ollama]
+    restart: unless-stopped
+    volumes:
+      - models:/root/.ollama
+    logging: *logging
+
+volumes:
+  database:
+  certificates:
+  caddy-config:
+  models:
