@@ -198,7 +198,7 @@ whether another model answers as well.
 
 ## CSV export
 
-**Export CSV** on the dashboard downloads a date range, optionally for one
+**Export file → CSV file** on the dashboard downloads a date range, optionally for one
 customer or key, either as totals per customer, key and model (for billing) or
 as one line per request. Days follow the browser's time zone, costs are in US
 dollars as recorded at the time, and a regenerated key counts as the same key.
@@ -211,7 +211,7 @@ The route is `GET /api/dashboard/export` with `contents` (`summary` or
 
 ## PDF export
 
-**Export PDF** on the dashboard opens a usage report for a date range, optionally
+**Export file → PDF file** on the dashboard opens a usage report for a date range, optionally
 for one customer or key: totals, a table per customer with a line for each key
 and model, and the overall amount. **Print or save as PDF** uses the browser's
 print window, where "Save as PDF" makes the file. It is a record of usage, not a
