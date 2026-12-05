@@ -1,0 +1,52 @@
+# Run by hand from the Actions tab. Needs, in the repository's "production"
+# environment, the secrets DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY and
+# DEPLOY_KNOWN_HOSTS (the output of `ssh-keyscan your-server`), and optionally
+# the variable DEPLOY_PATH (default /opt/exorai). The server keeps its own
+# .env.production there; nothing secret is sent from here.
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/exorai' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/null ~/.ssh/id_ed25519
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$HOSTS" > ~/.ssh/known_hosts
+      - name: Copy the code
+        run: |
+          rsync -az --delete \
+            --exclude .git --exclude '.env*' --exclude backups \
+            ./ "$TARGET:$DEPLOY_PATH/"
+      - name: Back up, build and start
+        run: |
+          ssh "$TARGET" "cd '$DEPLOY_PATH' && sh -s" <<'REMOTE'
+          set -eu
+          compose="docker compose --env-file .env.production"
+          $compose build
+          # Before migrations touch an existing database.
+          if [ -n "$($compose ps -q db)" ]; then $compose run --rm --no-deps backup backup.sh; fi
+          $compose up -d --wait --wait-timeout 180 db migrate api web caddy
+          $compose up -d backup monitor
+          REMOTE

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: exorai
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/exorai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: echo "EXORAI_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run db:migrate:prod -w @exorai/api
+      - run: npm test
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.production.example .env.production
+      - run: |
+          cat >> .env.production <<'VALUES'
+          EXORAI_DOMAIN=localhost
+          POSTGRES_PASSWORD=ci-only
+          EXORAI_ENCRYPTION_KEY=Y2ktb25seS1jaS1vbmx5LWNpLW9ubHktY2ktb25seSE=
+          BACKUP_PASSPHRASE=ci-only-database
+          KEY_BACKUP_PASSPHRASE=ci-only-key
+          VALUES
+      # Starts the whole stack and asks it for its health over HTTPS.
+      - run: docker compose --env-file .env.production up -d --build --wait --wait-timeout 180 db migrate api web caddy
+      - run: curl -fsSk --retry 10 --retry-all-errors https://localhost/api/health
+      - run: curl -fsSk -o /dev/null https://localhost/login
+      - if: failure()
+        run: docker compose --env-file .env.production logs --tail 100
