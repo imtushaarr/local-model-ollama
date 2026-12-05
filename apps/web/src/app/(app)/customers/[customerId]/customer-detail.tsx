@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, ErrorText, PageHeader } from "@/components/ui";
-import { api, audiences, type Customer, customerTypes } from "@/lib/api";
+import { api, audiences, type Customer } from "@/lib/api";
 import { CustomerFields, readCustomer } from "../customer-fields";
 import { CustomerKeys } from "./customer-keys";
 
@@ -64,7 +64,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       {back}
       <PageHeader
         title={customer.name}
-        description={`${customerTypes[customer.type]} · ${audiences[customer.audience]} · ${customer.enabled ? "Enabled" : "Disabled"}`}
+        description={`${audiences[customer.audience]} · ${customer.enabled ? "Enabled" : "Disabled"}`}
         actions={
           <>
             <Button disabled={busy} onClick={() => run(patch({ enabled: !customer.enabled }))}>
@@ -97,7 +97,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
             });
           }}
           onChange={() => setSaved(false)}
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1.5fr_1.2fr_1.5fr_auto] lg:items-end"
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1.2fr_1.5fr_auto] lg:items-end"
         >
           <CustomerFields customer={customer} />
           <Button type="submit" disabled={busy} className="justify-center">

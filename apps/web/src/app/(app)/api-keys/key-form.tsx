@@ -46,7 +46,7 @@ const NEW = "new";
 /** The fields of a customer being created along with the key. */
 function ownerFields(form: FormData) {
   const fields = new FormData();
-  for (const name of ["name", "type", "audience", "externalId"]) {
+  for (const name of ["name", "audience", "externalId"]) {
     fields.set(name, form.get(name) ?? "");
   }
   return fields;

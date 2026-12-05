@@ -96,16 +96,9 @@ export const audiences = {
   personal: "Personal use",
 };
 
-export const customerTypes = {
-  application: "Application",
-  project: "Project",
-  external_consumer: "External API consumer",
-};
-
 export interface Customer {
   id: string;
   name: string;
-  type: keyof typeof customerTypes;
   audience: keyof typeof audiences;
   externalId: string | null;
   enabled: boolean;

@@ -4,7 +4,7 @@ import { KeyRound, Plus, Users } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button, Card, EmptyState, ErrorText, StatCard } from "@/components/ui";
-import { api, audiences, type Customer, customerTypes } from "@/lib/api";
+import { api, audiences, type Customer } from "@/lib/api";
 import { CustomerFields, readCustomer } from "./customer-fields";
 
 type Row = Customer & { activeKeys: number };
@@ -51,7 +51,7 @@ export function CustomersPanel() {
             event.preventDefault();
             void add(event.currentTarget);
           }}
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1.5fr_1.2fr_1.5fr_auto] lg:items-end"
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1.2fr_1.5fr_auto] lg:items-end"
         >
           <CustomerFields />
           <Button type="submit" variant="primary" disabled={busy} className="justify-center">
@@ -70,7 +70,7 @@ export function CustomersPanel() {
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  {["Customer", "Type", "For", "External ID", "Active keys", "Status", ""].map((column) => (
+                  {["Customer", "For", "External ID", "Active keys", "Status", ""].map((column) => (
                     <th key={column} scope="col" className="px-2 py-3 font-medium whitespace-nowrap">
                       {column}
                     </th>
@@ -81,7 +81,6 @@ export function CustomersPanel() {
                 {customers.map((customer) => (
                   <tr key={customer.id} className="border-b border-border last:border-0">
                     <td className="px-2 py-3 font-medium">{customer.name}</td>
-                    <td className="px-2 py-3 whitespace-nowrap">{customerTypes[customer.type]}</td>
                     <td className="px-2 py-3 whitespace-nowrap">{audiences[customer.audience]}</td>
                     <td className="px-2 py-3 text-muted">{customer.externalId ?? "—"}</td>
                     <td className="px-2 py-3">{customer.activeKeys}</td>
