@@ -42,20 +42,38 @@ const USAGE = `
   COALESCE(SUM(u.output_tokens), 0)::text AS "outputTokens",
   COALESCE(SUM(u.cost_usd), 0)::numeric(18, 8)::text AS "costUsd"`;
 
-/** The last $3 days in time zone $2, today included. */
+/** The days $3 to $4 in time zone $2, both included. */
 const IN_RANGE = `
   u.organization_id = $1
-  AND u.occurred_at >= ((now() AT TIME ZONE $2)::date - ($3::int - 1))::timestamp AT TIME ZONE $2
+  AND u.occurred_at >= $3::date::timestamp AT TIME ZONE $2
+  AND u.occurred_at < ($4::date + 1)::timestamp AT TIME ZONE $2
   AND u.occurred_at <= now()`;
 
 @Injectable()
 export class DashboardService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
-  async get(organizationId: string, { days, timezone }: DashboardQuery) {
-    const range = [organizationId, timezone, days];
+  async get(organizationId: string, asked: DashboardQuery) {
+    const { timezone } = asked;
     // One snapshot, so that every figure on the page agrees.
     return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
+      // The two dates asked for, or the last so many days up to today.
+      const [{ from, to, days }] = await manager.query<
+        { from: string; to: string; days: number }[]
+      >(
+        `WITH today AS (SELECT (now() AT TIME ZONE $1)::date AS date),
+         range AS (
+           SELECT COALESCE($2::date, today.date - ($4::int - 1)) AS first,
+                  COALESCE($3::date, today.date) AS last
+             FROM today
+         )
+         SELECT to_char(first, 'YYYY-MM-DD') AS "from",
+                to_char(last, 'YYYY-MM-DD') AS "to",
+                last - first + 1 AS "days"
+           FROM range`,
+        [timezone, asked.from ?? null, asked.to ?? null, asked.days ?? 30],
+      );
+      const range = [organizationId, timezone, from, to];
       const query = <T>(sql: string, parameters: unknown[] = range) =>
         manager.query<T[]>(sql, parameters);
 
@@ -68,8 +86,8 @@ export class DashboardService {
 
       const daily = await query<Usage & { date: string }>(
         `WITH day AS (
-           SELECT (now() AT TIME ZONE $2)::date - offs AS date
-             FROM generate_series(0, $3::int - 1) AS offs
+           SELECT $3::date + offs AS date
+             FROM generate_series(0, $4::date - $3::date) AS offs
          )
          SELECT to_char(day.date, 'YYYY-MM-DD') AS "date", ${USAGE}
            FROM day
@@ -149,6 +167,8 @@ export class DashboardService {
       );
 
       return {
+        from,
+        to,
         days,
         timezone,
         totals,

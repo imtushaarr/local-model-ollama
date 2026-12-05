@@ -60,12 +60,12 @@ export function StatCard({
   icon: LucideIcon;
 }) {
   return (
-    <section className="rounded-xl border border-border bg-surface p-5">
-      <div className="flex items-center justify-between text-sm text-muted">
+    <section className="min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-2 text-sm text-muted">
         <h2>{label}</h2>
-        <Icon className="size-4" aria-hidden />
+        <Icon className="size-4 shrink-0" aria-hidden />
       </div>
-      <p className="mt-4 text-2xl font-bold">{value}</p>
+      <p className="mt-3 text-xl font-bold wrap-anywhere sm:mt-4 sm:text-2xl">{value}</p>
       <p className="mt-1 min-h-4 text-xs text-muted">{hint}</p>
     </section>
   );
@@ -121,41 +121,5 @@ export function ErrorText({ children }: { children: ReactNode }) {
     <p role="alert" className="mt-3 text-sm text-red-500">
       {children}
     </p>
-  );
-}
-
-/** A button for a feature the skeleton shows but does not implement yet. */
-export function SoonButton(props: ComponentProps<typeof Button>) {
-  return <Button {...props} disabled title="Coming soon" />;
-}
-
-export function DataTable({
-  columns,
-  emptyMessage,
-}: {
-  columns: string[];
-  emptyMessage: string;
-}) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
-        <thead>
-          <tr className="border-b border-border">
-            {columns.map((column) => (
-              <th key={column} scope="col" className="px-2 py-3 font-medium whitespace-nowrap">
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td colSpan={columns.length} className="px-2 py-8 text-center text-muted">
-              {emptyMessage}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
   );
 }

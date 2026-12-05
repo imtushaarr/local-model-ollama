@@ -8,11 +8,13 @@ export function Modal({
   title,
   description,
   onClose,
+  wide = false,
   children,
 }: {
   title: string;
   description?: string;
   onClose: () => void;
+  wide?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -33,7 +35,7 @@ export function Modal({
         event.preventDefault();
         onClose();
       }}
-      className="m-auto max-h-[90vh] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-border bg-surface p-6 text-foreground backdrop:bg-black/60"
+      className={`m-auto max-h-[90vh] ${wide ? "w-[min(64rem,calc(100vw-2rem))]" : "w-[min(36rem,calc(100vw-2rem))]"} overflow-y-auto rounded-xl border border-border bg-surface p-6 text-foreground backdrop:bg-black/60`}
     >
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>

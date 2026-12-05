@@ -28,12 +28,12 @@ export function Account() {
   }
 
   return (
-    <div className="flex items-center gap-3 text-sm">
-      <span className="max-w-48 truncate text-muted">{email}</span>
+    <div className="flex min-w-0 items-center gap-3 text-sm">
+      <span className="max-w-48 min-w-0 truncate text-muted">{email}</span>
       <button
         type="button"
         onClick={() => void logOut()}
-        className="flex items-center gap-2 rounded-lg bg-raised px-3 py-1.5 text-xs font-medium"
+        className="flex shrink-0 items-center gap-2 rounded-lg bg-raised px-3 py-1.5 text-xs font-medium"
       >
         <LogOut className="size-4" aria-hidden />
         {failed ? "Could not log out. Retry" : "Log out"}

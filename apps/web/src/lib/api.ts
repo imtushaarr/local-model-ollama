@@ -227,6 +227,8 @@ export interface RecentRequest {
 }
 
 export interface Dashboard {
+  from: string;
+  to: string;
   days: number;
   timezone: string;
   totals: Usage & { averageLatencyMs: number | null };

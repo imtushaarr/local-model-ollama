@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 const items = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -24,6 +25,17 @@ const items = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const nav = useRef<HTMLElement>(null);
+
+  // On a phone the menu is a strip that scrolls: bring this page's link into it.
+  useEffect(() => {
+    const strip = nav.current;
+    const link = strip?.querySelector("[aria-current=page]");
+    if (!strip || !link) return;
+    const outer = strip.getBoundingClientRect();
+    const inner = link.getBoundingClientRect();
+    strip.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2;
+  }, [pathname]);
 
   return (
     <aside className="border-b border-border bg-surface md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:border-r md:border-b-0">
@@ -33,7 +45,7 @@ export function Sidebar() {
       >
         Exorai
       </Link>
-      <nav aria-label="Main" className="flex gap-1 overflow-x-auto p-2 md:flex-col md:p-3">
+      <nav ref={nav} aria-label="Main" className="flex gap-1 overflow-x-auto p-2 md:flex-col md:p-3">
         {items.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           return (

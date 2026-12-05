@@ -12,7 +12,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
-        <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 pb-10 md:px-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 2xl:max-w-[96rem] space-y-6 px-4 pb-10 md:px-8">
           {children}
         </main>
       </div>

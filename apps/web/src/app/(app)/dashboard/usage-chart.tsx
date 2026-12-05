@@ -57,7 +57,10 @@ export function UsageChart({ daily }: { daily: Day[] }) {
   // Lines are not stacked, so the scale only has to hold the highest single value.
   const top = ceiling(Math.max(...daily.flatMap((day) => series.map((entry) => entry.read(day)))), step);
   const last = daily.length - 1;
-  const across = (index: number) => (index / last) * 100;
+  // A single day sits in the middle.
+  const across = (index: number) => (last ? (index / last) * 100 : 50);
+  // First, middle and last, without repeating any when there are only a few.
+  const labelled = [...new Set([0, Math.floor(last / 2), last])];
   const down = (value: number) => 100 - (value / top) * 100;
   const shown = active === null ? undefined : daily[active];
 
@@ -155,7 +158,7 @@ export function UsageChart({ daily }: { daily: Day[] }) {
                   const points = daily.map((day, index) => `${across(index)},${down(entry.read(day))}`).join(" ");
                   return (
                     <g key={entry.name} className={entry.line}>
-                      {series.length === 1 && <polygon points={`0,100 ${points} 100,100`} fill="currentColor" opacity={0.1} />}
+                      {series.length === 1 && last > 0 && <polygon points={`0,100 ${points} 100,100`} fill="currentColor" opacity={0.1} />}
                       <polyline
                         points={points}
                         fill="none"
@@ -210,8 +213,8 @@ export function UsageChart({ daily }: { daily: Day[] }) {
                 </div>
               )}
             </div>
-            <div className="mt-2 flex justify-between text-xs text-muted">
-              {[0, Math.floor((daily.length - 1) / 2), daily.length - 1].map((index) => (
+            <div className={`mt-2 flex text-xs text-muted ${last ? "justify-between" : "justify-center"}`}>
+              {labelled.map((index) => (
                 <span key={index}>{shortDay(daily[index].date)}</span>
               ))}
             </div>

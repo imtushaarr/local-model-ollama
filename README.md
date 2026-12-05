@@ -180,6 +180,8 @@ held by running requests live in memory: **run a single API process**.
 
 Projects, applications and external API consumers: `GET, POST /api/customers`
 and `GET, PATCH, DELETE /api/customers/:id`. Deleting one removes its keys.
+**Customer usage** on that page shows each customer's requests, tokens, spend
+and share over 7, 30 or 90 days.
 
 ## Optimization
 
@@ -287,8 +289,11 @@ and migrations, provider connections and model selection, API keys with their
 controls, customers, AI gateway with usage tracking, dashboard, login, alerts,
 settings, CSV and PDF export, optimization.
 
-The dashboard (`GET /api/dashboard?days=7|30|90&timezone=...`) shows totals,
-daily usage, a breakdown by customer, key and model, and the latest requests.
+The dashboard (`GET /api/dashboard` with `days=7|30|90`, or `from` and `to` up to
+366 days, and `timezone`) shows totals,
+daily usage, the top five models and customers, and the five latest requests.
+**View all** opens the full breakdown (customer, API key or model) or the latest
+20 requests. **Custom** picks any two dates. It lays out for phones through large monitors.
 Days follow the browser's time zone. Requests refused by a key's limits are not
 recorded.
 

@@ -13,11 +13,11 @@ export function Connect({ model = "MODEL_NAME" }: { model?: string }) {
   return (
     <Card title="Use a key" description="Works with OpenAI client libraries: set the base URL and your Exorai key">
       <p className="text-sm">
-        Base URL <code className="rounded bg-raised px-2 py-1">{BASE_URL}</code>
+        Base URL <code className="rounded bg-raised px-2 py-1 wrap-anywhere">{BASE_URL}</code>
       </p>
       <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-background p-3 text-xs">{example(model)}</pre>
       <p className="mt-3 text-sm text-muted">
-        <code>GET {BASE_URL}/models</code> lists what a key may call. This address works on this computer only.
+        <code className="wrap-anywhere">GET {BASE_URL}/models</code> lists what a key may call. This address works on this computer only.
       </p>
     </Card>
   );

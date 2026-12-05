@@ -169,10 +169,41 @@ describe('Dashboard (e2e)', () => {
     expect(result.recent).toEqual([]);
   });
 
+  it('covers chosen dates, both included', async () => {
+    const all = await dashboard.get(organization, {
+      days: 90,
+      timezone: 'UTC',
+    });
+    const used = all.daily.filter((day) => day.requests > 0);
+    const [oldest, newest] = [used[0], used.at(-1)!];
+    const one = await dashboard.get(organization, {
+      from: oldest.date,
+      to: oldest.date,
+      timezone: 'UTC',
+    });
+    expect(one).toMatchObject({ days: 1, from: oldest.date, to: oldest.date });
+    expect(one.daily).toEqual([oldest]);
+    expect(one.totals.requests).toBe(oldest.requests);
+    expect(one.recent).toHaveLength(oldest.requests);
+    const both = await dashboard.get(organization, {
+      from: oldest.date,
+      to: newest.date,
+      timezone: 'UTC',
+    });
+    expect(both.totals).toEqual(all.totals);
+    expect(both.daily.at(-1)).toEqual(newest);
+  });
+
   it('validates the range and time zone', async () => {
     const get = (query: string) => account.http().get(`/api/dashboard${query}`);
     const { body } = await get('?days=7&timezone=Asia/Kolkata').expect(200);
     expect((body as { daily: unknown[] }).daily).toHaveLength(7);
+    await get('?from=2026-01-01&to=2026-12-31').expect(200);
+    await get('?from=2026-01-01').expect(400);
+    await get('?from=2026-02-01&to=2026-01-01').expect(400);
+    await get('?from=2024-01-01&to=2026-01-01').expect(400);
+    await get('?from=2026-02-30&to=2026-03-01').expect(400);
+    await get('?days=7&from=2026-01-01&to=2026-01-02').expect(400);
     await get('?days=8').expect(400);
     await get('?timezone=Nowhere/City').expect(400);
     await get('?timezone=%2B05:30').expect(400);
