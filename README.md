@@ -245,7 +245,7 @@ and requests refused by a key's limits are not counted as failures.
 
 There is no sign-up page and no forgotten-password link: accounts are made, and
 lost passwords replaced, in a terminal. Someone logged in can change their
-password under **Settings**, where the organization can also be renamed.
+password under **Settings**.
 
 ```sh
 npm run account   # new email: creates it. Existing email: sets a new password.
