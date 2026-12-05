@@ -1,14 +1,27 @@
 # Exorai
 
-AI usage and cost tracking, with a gateway that issues keys for your models.
+AI usage and cost tracking, with a self-hosted gateway: it issues its own keys
+for your local and cloud models, applies each key's limits, and records tokens
+and cost. Prompts and replies are never stored.
 
-| Part     | Tech                 | Location   | Local address         |
-| -------- | -------------------- | ---------- | --------------------- |
-| Web      | Next.js, Tailwind    | `apps/web` | http://localhost:3000 |
+| Part     | Tech                 | Location   | Local address             |
+| -------- | -------------------- | ---------- | ------------------------- |
+| Web      | Next.js, Tailwind    | `apps/web` | http://localhost:3000     |
 | API      | NestJS, TypeORM      | `apps/api` | http://localhost:4000/api |
-| Database | PostgreSQL           |            | localhost:5432        |
+| Database | PostgreSQL           |            | localhost:5432            |
+
+**Contents:** [Setup](#setup) · [Using it](#using-it) · [Settings](#environment-settings) ·
+[Commands](#commands) · [Database](#database) · [Dashboard](#dashboard) ·
+[Providers](#providers) · [Models](#models) · [API keys](#api-keys) ·
+[Gateway](#gateway) · [Customers](#customers) · [Optimization](#optimization) ·
+[Exports](#csv-export) · [Alerts](#alerts) · [Accounts](#accounts-and-login) ·
+[Deploying](#deploying) · [Troubleshooting](#troubleshooting) · [Status](#status)
 
 ## Setup
+
+For development on macOS. It needs Node.js 22 or later, PostgreSQL, and for
+local models [Ollama](https://ollama.com). For a server, see
+[Deploying](#deploying).
 
 Open `exorai.code-workspace` in VS Code, then:
 
@@ -23,6 +36,32 @@ npm run account                    # create your login
 npm run dev                        # web and API together
 ```
 
+## Using it
+
+1. Log in at http://localhost:3000.
+2. **Integrations:** connect a provider, select models and set their prices.
+3. **API Keys:** create a key, choosing who it is for, its models and limits.
+   Copy it: it is shown once.
+4. Point your application at the [gateway](#gateway) with that key.
+5. Watch usage on the **Dashboard** and set budgets under **Alerts**.
+
+## Environment settings
+
+In development these are in `apps/api/.env`. On a server they come from
+`.env.production`, and `compose.yaml` sets most of them itself.
+
+| Setting                  | For |
+| ------------------------ | --- |
+| `DATABASE_URL`           | PostgreSQL connection. Required. |
+| `EXORAI_ENCRYPTION_KEY`  | 32 bytes in base64, encrypts provider keys. Required. |
+| `PORT`, `HOST`           | Where the API listens. Default `127.0.0.1:4000`. |
+| `WEB_ORIGINS`            | Addresses the web app is served from. Default: localhost:3000. |
+| `SESSION_COOKIE_SECURE`  | `true` wherever the app is served over HTTPS. |
+| `TRUST_PROXY`            | Number of reverse proxies in front of the API. Default 0. |
+| `PROVIDER_ALLOWED_HOSTS` | Private addresses Ollama may be at. See [Providers](#providers). |
+| `ERROR_WEBHOOK_URL`      | Slack or Discord webhook for errors. |
+| `API_URL` (web)          | Where the web app forwards `/api`, read when it is built. |
+
 ## DBeaver
 
 New connection → PostgreSQL: host `localhost`, port `5432`, database `exorai`,
@@ -32,11 +71,20 @@ username with an empty password.
 ## Commands
 
 ```sh
+npm run dev       # web and API; dev:web or dev:api for one of them
 npm run build
 npm run lint
-npm test          # needs PostgreSQL running and migrated
+npm test          # unit and end-to-end; needs PostgreSQL running and migrated
 npm run db:status # which migrations have run
 npm run db:revert # undo the latest migration
+```
+
+A built API needs no development packages. From `apps/api`:
+
+```sh
+npm run db:migrate:prod   # apply migrations
+npm run account:prod      # create a login (see Accounts and login)
+npm run monitor           # watch a running installation
 ```
 
 ## Database
@@ -71,6 +119,18 @@ constraint a new name or edit the migration by hand.
 npm run db:generate -w @exorai/api -- src/database/migrations/DescribeTheChange
 npm run db:migrate
 ```
+
+## Dashboard
+
+Totals, daily usage, the top five models and customers, and the five latest
+requests, over 7, 30 or 90 days or any two dates up to 366 days apart
+(**Custom**). **View all** opens the full breakdown (customer, API key or model)
+or the latest 20 requests. Days follow the browser's time zone. Requests refused
+by a key's limits are not recorded. It lays out for phones through large
+monitors.
+
+The route is `GET /api/dashboard` with `timezone`, and `days=7|30|90` or `from`
+and `to`.
 
 ## Providers
 
@@ -147,8 +207,9 @@ external or personal.
 
 ## Gateway
 
-Applications call `http://127.0.0.1:4000/api/v1` with an Exorai key. It follows
-OpenAI's API, so their client libraries work with that base URL.
+Applications call `http://127.0.0.1:4000/api/v1` with an Exorai key, or
+`https://your-domain/api/v1` once deployed; the **API Keys** page shows which. It
+follows OpenAI's API, so their client libraries work with that base URL.
 
 ```sh
 curl http://127.0.0.1:4000/api/v1/chat/completions \
@@ -255,7 +316,7 @@ lost passwords replaced, in a terminal. Someone logged in can change their
 password under **Settings**.
 
 ```sh
-npm run account   # new email: creates it. Existing email: sets a new password.
+npm run account   # new email: creates it. Existing email: asks to set a new password.
 ```
 
 The first account takes over everything created before accounts existed. Every
@@ -282,8 +343,9 @@ later account starts with its own empty organization and sees nothing else.
 | `GET /me`                 | The signed-in email |
 | `POST /password`          | `currentPassword`, `newPassword`; logs out other browsers |
 
+**Settings** holds the password and the light, dark or system theme.
 `GET /api/settings` returns the email and organization, and
-`PATCH /api/settings/organization` renames it (`name`).
+`PATCH /api/settings/organization` renames it (`name`); no screen does yet.
 
 ## Deploying
 
@@ -345,20 +407,29 @@ web-server and browser errors (secrets and email addresses removed; no request
 bodies), outages of the web app, API or database, and failed or stale backups.
 The monitor runs on the same server, so also point an outside uptime service at
 `https://your-domain/api/health` to hear about the server itself going down.
+The web app sends its errors to `POST /api/client-errors`, which needs no login
+and is rate limited.
+
+## Troubleshooting
+
+| Problem | Cause and fix |
+| ------- | ------------- |
+| `EADDRINUSE ... 127.0.0.1:4000` | Exorai is already running. Use it, or stop the other `npm run dev` first. `lsof -nP -iTCP:4000 -sTCP:LISTEN` shows what holds the port. |
+| `This address is not allowed` | The Ollama address is private. List it in `PROVIDER_ALLOWED_HOSTS`. |
+| `Another Exorai API is already using this database` | In production only one API may run. Stop the other one. |
+| `Not starting: fix these production settings` | The message lists what to change in the settings. |
+| A stored provider key cannot be read | `EXORAI_ENCRYPTION_KEY` changed. Restore the old one, or replace the provider's key. |
 
 ## Status
 
 Done: layout and navigation, light/dark/system appearance, multi-tenant schema
 and migrations, provider connections and model selection, API keys with their
 controls, customers, AI gateway with usage tracking, dashboard, login, alerts,
-settings, CSV and PDF export, optimization.
+settings, CSV and PDF export, optimization, and the setup for deploying:
+containers with HTTPS, backups, monitoring and workflows.
 
-The dashboard (`GET /api/dashboard` with `days=7|30|90`, or `from` and `to` up to
-366 days, and `timezone`) shows totals,
-daily usage, the top five models and customers, and the five latest requests.
-**View all** opens the full breakdown (customer, API key or model) or the latest
-20 requests. **Custom** picks any two dates. It lays out for phones through large monitors.
-Days follow the browser's time zone. Requests refused by a key's limits are not
-recorded.
+Limits: one API process per installation; one account per organization, with no
+teams, roles or single sign-on; no sign-up or password-reset page; the gateway
+offers chat completions and the model list only.
 
 Next: a server and domain to deploy to.
