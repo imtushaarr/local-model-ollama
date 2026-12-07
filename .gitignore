@@ -3,6 +3,7 @@ node_modules/
 out/
 dist/
 dist-db/
+apps/api/src/generated/
 coverage/
 *.tsbuildinfo
 .env

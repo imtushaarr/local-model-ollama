@@ -3,66 +3,67 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, IsNull } from 'typeorm';
 import {
-  FOREIGN_KEY_VIOLATION,
-  isDatabaseError,
-  UNIQUE_VIOLATION,
-} from '../common/database-errors.js';
-import { ApiKey } from '../database/entities/api-key.entity.js';
-import { Customer } from '../database/entities/customer.entity.js';
+  FOREIGN_KEY_CONSTRAINT,
+  isPrismaError,
+  RECORD_NOT_FOUND,
+  UNIQUE_CONSTRAINT,
+} from '../prisma/prisma-errors.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateCustomer, UpdateCustomer } from './customer.schemas.js';
 
 @Injectable()
 export class CustomersService {
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async list(organizationId: string) {
-    const { manager } = this.dataSource;
-    const [customers, keys] = await Promise.all([
-      manager.find(Customer, {
-        where: { organizationId },
-        order: { name: 'ASC' },
-      }),
-      manager.findBy(ApiKey, { organizationId, revokedAt: IsNull() }),
-    ]);
-    return customers.map((customer) =>
-      Object.assign(customer, {
-        activeKeys: keys.filter((key) => key.customerId === customer.id).length,
-      }),
-    );
+    const customers = await this.prisma.customer.findMany({
+      where: { organizationId },
+      orderBy: { name: 'asc' },
+      include: {
+        _count: { select: { apiKeys: { where: { revokedAt: null } } } },
+      },
+    });
+    return customers.map(({ _count, ...customer }) => ({
+      ...customer,
+      activeKeys: _count.apiKeys,
+    }));
   }
 
   async get(organizationId: string, id: string) {
-    const customer = await this.dataSource.manager.findOneBy(Customer, {
-      id,
-      organizationId,
+    const customer = await this.prisma.customer.findFirst({
+      where: { id, organizationId },
     });
     if (!customer) throw new NotFoundException('Customer not found');
     return customer;
   }
 
   create(organizationId: string, input: CreateCustomer) {
-    const customers = this.dataSource.getRepository(Customer);
-    return this.save(() =>
-      customers.save(customers.create({ ...input, organizationId })),
+    return this.write(() =>
+      this.prisma.customer.create({ data: { ...input, organizationId } }),
     );
   }
 
   async update(organizationId: string, id: string, changes: UpdateCustomer) {
     const customer = await this.get(organizationId, id);
-    Object.assign(customer, changes);
-    return this.save(() => this.dataSource.manager.save(customer));
+    // Nothing to change: leave updatedAt alone.
+    if (Object.keys(changes).length === 0) return customer;
+    return this.write(() =>
+      this.prisma.customer.update({
+        where: { id, organizationId },
+        data: changes,
+      }),
+    );
   }
 
   /** Removes the customer and its keys, unless it has usage history. */
   async remove(organizationId: string, id: string) {
     await this.get(organizationId, id);
     try {
-      await this.dataSource.manager.delete(Customer, { id, organizationId });
+      // deleteMany: a customer already removed meanwhile is not an error.
+      await this.prisma.customer.deleteMany({ where: { id, organizationId } });
     } catch (error) {
-      if (isDatabaseError(error, FOREIGN_KEY_VIOLATION)) {
+      if (isPrismaError(error, FOREIGN_KEY_CONSTRAINT)) {
         throw new ConflictException(
           'This customer has usage history. Disable it instead.',
         );
@@ -71,14 +72,17 @@ export class CustomersService {
     }
   }
 
-  private async save<T>(write: () => Promise<T>) {
+  private async write<T>(query: () => Promise<T>) {
     try {
-      return await write();
+      return await query();
     } catch (error) {
-      if (isDatabaseError(error, UNIQUE_VIOLATION)) {
+      if (isPrismaError(error, UNIQUE_CONSTRAINT)) {
         throw new ConflictException(
           'Another customer already uses that name or external ID',
         );
+      }
+      if (isPrismaError(error, RECORD_NOT_FOUND)) {
+        throw new NotFoundException('Customer not found');
       }
       throw error;
     }

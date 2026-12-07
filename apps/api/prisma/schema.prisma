@@ -1,0 +1,229 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "js"
+  moduleFormat        = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model Alert {
+  id              String       @id(map: "PK_60f895662df096bfcdfab7f4b96") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organizationId  String       @map("organization_id") @db.Uuid
+  name            String       @db.VarChar(120)
+  type            String       @db.VarChar(16)
+  period          String       @db.VarChar(16)
+  thresholdUsd    Decimal?     @map("threshold_usd") @db.Decimal(18, 8)
+  enabled         Boolean      @default(true)
+  lastTriggeredAt DateTime?    @map("last_triggered_at") @db.Timestamptz(6)
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_alerts_organization")
+
+  @@index([organizationId], map: "ix_alerts_organization")
+  @@map("alerts")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ApiKeyModel {
+  apiKeyId                 String   @map("api_key_id") @db.Uuid
+  modelId                  String   @map("model_id") @db.Uuid
+  organizationId           String   @map("organization_id") @db.Uuid
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  inputPricePerMillionUsd  Decimal? @map("input_price_per_million_usd") @db.Decimal(18, 8)
+  outputPricePerMillionUsd Decimal? @map("output_price_per_million_usd") @db.Decimal(18, 8)
+  apiKey                   ApiKey   @relation(fields: [apiKeyId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: NoAction, map: "fk_api_key_models_api_key")
+  model                    AiModel  @relation(fields: [modelId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: NoAction, map: "fk_api_key_models_model")
+
+  @@id([apiKeyId, modelId], map: "PK_887db507cd4727ac3aa5b8cfe20")
+  @@map("api_key_models")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ApiKey {
+  id                String        @id(map: "PK_5c8a79801b44bd27b79228e1dad") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organizationId    String        @map("organization_id") @db.Uuid
+  customerId        String        @map("customer_id") @db.Uuid
+  name              String        @db.VarChar(120)
+  keyPrefix         String        @map("key_prefix") @db.VarChar(16)
+  keyHash           String        @unique(map: "uq_api_keys_hash") @map("key_hash") @db.Char(64)
+  expiresAt         DateTime?     @map("expires_at") @db.Timestamptz(6)
+  revokedAt         DateTime?     @map("revoked_at") @db.Timestamptz(6)
+  lastUsedAt        DateTime?     @map("last_used_at") @db.Timestamptz(6)
+  enabled           Boolean       @default(true)
+  settings          Json          @default("{}")
+  creditLimitUsd    Decimal?      @map("credit_limit_usd") @db.Decimal(18, 8)
+  requestsPerMinute Int?          @map("requests_per_minute")
+  seriesId          String        @default(dbgenerated("gen_random_uuid()")) @map("series_id") @db.Uuid
+  apiKeyModels      ApiKeyModel[]
+  customer          Customer      @relation(fields: [customerId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: NoAction, map: "fk_api_keys_customer")
+  usageRecords      UsageRecord[]
+
+  @@unique([id, organizationId], map: "uq_api_keys_id_org")
+  @@unique([id, organizationId, customerId], map: "uq_api_keys_id_org_customer")
+  @@index([organizationId, customerId], map: "ix_api_keys_org_customer")
+  @@index([organizationId, seriesId], map: "ix_api_keys_org_series")
+  @@map("api_keys")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model Customer {
+  id             String        @id(map: "PK_133ec679a801fab5e070f73d3ea") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organizationId String        @map("organization_id") @db.Uuid
+  externalId     String?       @map("external_id") @db.VarChar(255)
+  name           String        @db.VarChar(200)
+  type           String        @default("application") @db.VarChar(32)
+  enabled        Boolean       @default(true)
+  audience       String        @default("internal") @db.VarChar(16)
+  apiKeys        ApiKey[]
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_customers_organization")
+  usageRecords   UsageRecord[]
+
+  @@unique([id, organizationId], map: "uq_customers_id_org")
+  @@unique([organizationId, externalId], map: "uq_customers_org_external_id")
+  @@unique([organizationId, name], map: "uq_customers_org_name")
+  @@map("customers")
+}
+
+model TypeOrmMigration {
+  id        Int    @id(map: "PK_8c82d7f526340ab734260ea46be") @default(autoincrement())
+  timestamp BigInt
+  name      String @db.VarChar
+
+  @@map("migrations")
+  @@ignore
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model AiModel {
+  id                       String        @id(map: "PK_ef9ed7160ea69013636466bf2d5") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt                DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organizationId           String        @map("organization_id") @db.Uuid
+  providerId               String        @map("provider_id") @db.Uuid
+  name                     String        @db.VarChar(128)
+  displayName              String?       @map("display_name") @db.VarChar(200)
+  enabled                  Boolean       @default(false)
+  capabilities             Json          @default("[]")
+  contextLength            Int?          @map("context_length")
+  sizeBytes                BigInt?       @map("size_bytes")
+  lastSeenAt               DateTime?     @map("last_seen_at") @db.Timestamptz(6)
+  inputPricePerMillionUsd  Decimal       @default(0) @map("input_price_per_million_usd") @db.Decimal(18, 8)
+  outputPricePerMillionUsd Decimal       @default(0) @map("output_price_per_million_usd") @db.Decimal(18, 8)
+  providerOptions          Json          @default("{}") @map("provider_options")
+  apiKeyModels             ApiKeyModel[]
+  provider                 Provider      @relation(fields: [providerId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: NoAction, map: "fk_models_provider")
+  usageRecords             UsageRecord[]
+
+  @@unique([id, organizationId], map: "uq_models_id_org")
+  @@unique([id, organizationId, providerId], map: "uq_models_id_org_provider")
+  @@unique([organizationId, providerId, name], map: "uq_models_org_provider_name")
+  @@map("models")
+}
+
+model Organization {
+  id           String        @id(map: "PK_6b031fcd0863e3f6b44230163f9") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  name         String        @db.VarChar(120)
+  alerts       Alert[]
+  customers    Customer[]
+  providers    Provider[]
+  usageRecords UsageRecord[]
+  users        User[]
+
+  @@map("organizations")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model Provider {
+  id                   String        @id(map: "PK_af13fc2ebf382fe0dad2e4793aa") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organizationId       String        @map("organization_id") @db.Uuid
+  type                 String        @db.VarChar(32)
+  name                 String        @db.VarChar(120)
+  baseUrl              String?       @map("base_url") @db.VarChar(500)
+  encryptedCredentials String?       @map("encrypted_credentials")
+  enabled              Boolean       @default(true)
+  healthStatus         String        @default("unknown") @map("health_status") @db.VarChar(16)
+  lastCheckedAt        DateTime?     @map("last_checked_at") @db.Timestamptz(6)
+  lastError            String?       @map("last_error")
+  lastSyncedAt         DateTime?     @map("last_synced_at") @db.Timestamptz(6)
+  models               AiModel[]
+  organization         Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_providers_organization")
+  usageRecords         UsageRecord[]
+
+  @@unique([id, organizationId], map: "uq_providers_id_org")
+  @@unique([organizationId, name], map: "uq_providers_org_name")
+  @@map("providers")
+}
+
+model Session {
+  id           String   @id(map: "pk_sessions") @db.VarChar(128)
+  userId       String   @map("user_id") @db.Uuid
+  createdAt    DateTime @map("created_at") @db.Timestamptz(6)
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
+  lastActiveAt DateTime @map("last_active_at") @db.Timestamptz(6)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_sessions_user")
+
+  @@index([expiresAt], map: "ix_sessions_expires")
+  @@index([userId], map: "ix_sessions_user")
+  @@map("sessions")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model UsageRecord {
+  id             String       @id(map: "PK_e511cf9f7dc53851569f87467a5") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  customerId     String?      @map("customer_id") @db.Uuid
+  source         String       @db.VarChar(16)
+  occurredAt     DateTime     @map("occurred_at") @db.Timestamptz(6)
+  requestCount   Int          @default(1) @map("request_count")
+  inputTokens    BigInt       @default(0) @map("input_tokens")
+  outputTokens   BigInt       @default(0) @map("output_tokens")
+  costUsd        Decimal      @default(0) @map("cost_usd") @db.Decimal(18, 8)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  providerId     String       @map("provider_id") @db.Uuid
+  modelId        String?      @map("model_id") @db.Uuid
+  apiKeyId       String?      @map("api_key_id") @db.Uuid
+  modelName      String       @map("model_name") @db.VarChar(128)
+  status         String       @db.VarChar(16)
+  httpStatus     Int?         @map("http_status") @db.SmallInt
+  errorMessage   String?      @map("error_message")
+  latencyMs      Int?         @map("latency_ms")
+  requestId      String?      @map("request_id") @db.VarChar(255)
+  apiKey         ApiKey?      @relation(fields: [apiKeyId, organizationId, customerId], references: [id, organizationId, customerId], onDelete: NoAction, onUpdate: NoAction, map: "fk_usage_records_api_key")
+  customer       Customer?    @relation(fields: [customerId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction, map: "fk_usage_records_customer")
+  model          AiModel?     @relation(fields: [modelId, organizationId, providerId], references: [id, organizationId, providerId], onDelete: NoAction, onUpdate: NoAction, map: "fk_usage_records_model")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_usage_records_organization")
+  provider       Provider     @relation(fields: [providerId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction, map: "fk_usage_records_provider")
+
+  @@unique([organizationId, source, requestId], map: "uq_usage_records_dedupe")
+  @@index([organizationId, apiKeyId], map: "ix_usage_records_org_api_key")
+  @@index([organizationId, customerId, occurredAt], map: "ix_usage_records_org_customer_time")
+  @@index([organizationId, modelId, occurredAt], map: "ix_usage_records_org_model_time")
+  @@index([organizationId, occurredAt], map: "ix_usage_records_org_time")
+  @@map("usage_records")
+}
+
+model User {
+  id             String       @id(map: "pk_users") @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organizationId String       @map("organization_id") @db.Uuid
+  email          String       @unique(map: "uq_users_email") @db.VarChar(254)
+  passwordHash   String       @map("password_hash")
+  sessions       Session[]
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_users_organization")
+
+  @@index([organizationId], map: "ix_users_organization")
+  @@map("users")
+}

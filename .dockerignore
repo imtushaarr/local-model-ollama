@@ -2,6 +2,7 @@
 **/.next
 **/dist
 **/dist-db
+apps/api/src/generated
 **/coverage
 **/*.tsbuildinfo
 **/.env

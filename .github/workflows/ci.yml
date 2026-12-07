@@ -34,6 +34,8 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm run db:migrate:prod -w @exorai/api
+      # Fails if a migration was added without updating the Prisma schema.
+      - run: npm run prisma:check -w @exorai/api
       - run: npm test
 
   images:

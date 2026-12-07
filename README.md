@@ -7,11 +7,11 @@ and cost. Prompts and replies are never stored.
 | Part     | Tech                 | Location   | Local address             |
 | -------- | -------------------- | ---------- | ------------------------- |
 | Web      | Next.js, Tailwind    | `apps/web` | http://localhost:3000     |
-| API      | NestJS, TypeORM      | `apps/api` | http://localhost:4000/api |
+| API      | NestJS, TypeORM, Prisma | `apps/api` | http://localhost:4000/api |
 | Database | PostgreSQL           |            | localhost:5432            |
 
 **Contents:** [Setup](#setup) · [Using it](#using-it) · [Settings](#environment-settings) ·
-[Commands](#commands) · [Database](#database) · [Dashboard](#dashboard) ·
+[Commands](#commands) · [Database](#database) · [Prisma](#prisma) · [Dashboard](#dashboard) ·
 [Providers](#providers) · [Models](#models) · [API keys](#api-keys) ·
 [Gateway](#gateway) · [Customers](#customers) · [Optimization](#optimization) ·
 [Exports](#csv-export) · [Alerts](#alerts) · [Accounts](#accounts-and-login) ·
@@ -19,7 +19,7 @@ and cost. Prompts and replies are never stored.
 
 ## Setup
 
-For development on macOS. It needs Node.js 22 or later, PostgreSQL, and for
+For development on macOS. It needs Node.js 22.12 or later, PostgreSQL, and for
 local models [Ollama](https://ollama.com). For a server, see
 [Deploying](#deploying).
 
@@ -68,6 +68,11 @@ New connection → PostgreSQL: host `localhost`, port `5432`, database `exorai`,
 user and password as in `DATABASE_URL`. A Homebrew install uses your macOS
 username with an empty password.
 
+Tables are under `exorai` → Schemas → `public` → Tables; open one and choose the
+**Data** tab, and refresh (F5) after a change. Columns are `snake_case`
+(`created_at`) where the code says `createdAt`. `api_keys.key_hash` is a hash:
+the key itself is stored nowhere. Editing rows here skips the API's checks.
+
 ## Commands
 
 ```sh
@@ -77,6 +82,7 @@ npm run lint
 npm test          # unit and end-to-end; needs PostgreSQL running and migrated
 npm run db:status # which migrations have run
 npm run db:revert # undo the latest migration
+npm run prisma:check -w @exorai/api  # does the Prisma schema match? (see Prisma)
 ```
 
 A built API needs no development packages. From `apps/api`:
@@ -110,7 +116,7 @@ Usage history blocks deleting its provider, model, customer or
 key on its own (disable or revoke instead). Deleting an organization removes
 everything it owns.
 
-To change the schema, edit `apps/api/src/database/entities/` (add new entities to
+To change the schema (then [update Prisma](#prisma)), edit `apps/api/src/database/entities/` (add new entities to
 `database.options.ts`), then generate, review and apply a migration. Review it
 closely: TypeORM compares constraints by name only, so give a redefined
 constraint a new name or edit the migration by hand.
@@ -119,6 +125,71 @@ constraint a new name or edit the migration by hand.
 npm run db:generate -w @exorai/api -- src/database/migrations/DescribeTheChange
 npm run db:migrate
 ```
+
+## Prisma
+
+Prisma 7 reads and writes data; **TypeORM still owns the schema**. The Customers
+module uses Prisma, the other modules use TypeORM, on the same tables.
+
+| Where (in `apps/api`)  | What |
+| ----------------------- | ---- |
+| `prisma/schema.prisma`  | Models, introspected from the database |
+| `prisma.config.ts`      | For the Prisma command line; reads `DATABASE_URL` |
+| `src/prisma/`           | `PrismaModule`, `PrismaService`, error codes |
+| `src/generated/prisma/` | The generated client. Not in git. |
+
+`npm install` brings Prisma with it, and `DATABASE_URL` is the only setting. The
+`dev`, `build`, `lint`, `test`, `account` and `db:*` scripts generate the client
+first. From `apps/api`:
+
+```sh
+npm run prisma:generate   # make the client, e.g. after switching branches
+npm run prisma:pull       # update the schema from the database, then generate
+npm run prisma:check      # fail if the schema and the database differ
+```
+
+**Changing the schema:** edit the TypeORM entity, run `db:generate` and
+`db:migrate` as under [Database](#database), then `npm run prisma:pull` and
+review the diff. New models and fields arrive with database names: rename them
+with `@map`/`@@map`, and add `@updatedAt` to any `updated_at`. Existing renames
+are kept.
+
+**Do not run `prisma migrate dev`, `migrate reset` or `db push`.** They treat the
+Prisma schema as the owner of the database, which can mean losing data or
+constraints.
+
+**Using it in another module:** import `PrismaModule`, inject `PrismaService`, and
+follow `customers.service.ts`.
+
+- Filter every query by `organizationId`.
+- Key hashes, provider credentials and password hashes are left out of results
+  unless asked for.
+- A transaction cannot span Prisma and TypeORM, so move code that shares one
+  together.
+- Prisma's connections run in UTC. Keep that setting in `prisma.service.ts`:
+  without it, times are read wrongly.
+- `Decimal` and `BigInt` columns are not strings, as they are in TypeORM. Convert
+  them before returning them.
+
+### Moving migrations to Prisma
+
+Do this only once no module uses TypeORM. The baseline must come from
+`pg_dump`: Prisma's own would leave out the check constraints.
+
+1. Create an empty database and run `npm run db:migrate` against it.
+2. `mkdir -p prisma/migrations/0_init`, then:
+   ```sh
+   pg_dump "$EMPTY_DATABASE_URL" --schema-only --no-owner --no-privileges \
+     --exclude-table='migrations*' |
+     grep -vE "^\\\\|set_config\('search_path'" > prisma/migrations/0_init/migration.sql
+   ```
+3. Add the row that migration `DefaultOrganization` inserts: a schema dump holds
+   no data.
+4. On each existing database, after a backup:
+   `npx prisma migrate resolve --applied 0_init`. This records the baseline
+   without running it.
+5. Replace `migrate.cli.js` in `compose.yaml` and CI with
+   `prisma migrate deploy`.
 
 ## Dashboard
 
@@ -415,6 +486,7 @@ and is rate limited.
 | Problem | Cause and fix |
 | ------- | ------------- |
 | `EADDRINUSE ... 127.0.0.1:4000` | Exorai is already running. Use it, or stop the other `npm run dev` first. `lsof -nP -iTCP:4000 -sTCP:LISTEN` shows what holds the port. |
+| `Cannot find module '.../generated/prisma/client.js'` | The Prisma client has not been made. `npm run prisma:generate -w @exorai/api`. |
 | `This address is not allowed` | The Ollama address is private. List it in `PROVIDER_ALLOWED_HOSTS`. |
 | `Another Exorai API is already using this database` | In production only one API may run. Stop the other one. |
 | `Not starting: fix these production settings` | The message lists what to change in the settings. |
@@ -426,7 +498,8 @@ Done: layout and navigation, light/dark/system appearance, multi-tenant schema
 and migrations, provider connections and model selection, API keys with their
 controls, customers, AI gateway with usage tracking, dashboard, login, alerts,
 settings, CSV and PDF export, optimization, and the setup for deploying:
-containers with HTTPS, backups, monitoring and workflows.
+containers with HTTPS, backups, monitoring and workflows. Prisma is set up, and
+the Customers module uses it.
 
 Limits: one API process per installation; one account per organization, with no
 teams, roles or single sign-on; no sign-up or password-reset page; the gateway
